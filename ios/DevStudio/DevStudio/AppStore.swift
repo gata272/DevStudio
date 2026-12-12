@@ -34,6 +34,8 @@ final class AppStore: ObservableObject {
         }
     }
     @Published var loginName: String = ""
+    /// アップロード直後のコミット。ビルドタブが該当ランを開くために使う。
+    @Published var pendingBuildSHA: String? = nil
 
     private let defaults = UserDefaults.standard
 

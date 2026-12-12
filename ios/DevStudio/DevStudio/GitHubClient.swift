@@ -102,13 +102,53 @@ struct GitHubClient {
 
 // MARK: - リポジトリ作成 / Actions / 成果物
 
-struct RunInfo {
+struct RunInfo: Identifiable, Hashable {
     let id: Int
     let name: String
     let status: String        // queued / in_progress / completed
     let conclusion: String?   // success / failure / cancelled ...
     let htmlURL: String
     let headSHA: String
+    var headBranch: String = ""
+    var event: String = ""
+    var displayTitle: String = ""
+    var createdAt: Date? = nil
+    var updatedAt: Date? = nil
+    var runStartedAt: Date? = nil
+
+    var isRunning: Bool { status != "completed" }
+    var isFailure: Bool {
+        status == "completed" && conclusion != nil && conclusion != "success"
+    }
+    /// 所要時間（秒）。開始時刻が無ければ作成時刻から数える。
+    var durationSeconds: Int? {
+        guard let start = runStartedAt ?? createdAt else { return nil }
+        let end = status == "completed" ? (updatedAt ?? Date()) : Date()
+        return max(0, Int(end.timeIntervalSince(start)))
+    }
+}
+
+struct StepInfo: Identifiable, Hashable {
+    let number: Int
+    let name: String
+    let status: String
+    let conclusion: String?
+    var id: Int { number }
+}
+
+struct JobInfo: Identifiable, Hashable {
+    let id: Int
+    let name: String
+    let status: String
+    let conclusion: String?
+    let htmlURL: String
+    var startedAt: Date? = nil
+    var completedAt: Date? = nil
+    var steps: [StepInfo] = []
+
+    var isFailure: Bool {
+        status == "completed" && conclusion != nil && conclusion != "success"
+    }
 }
 
 struct ArtifactInfo: Identifiable {
@@ -129,19 +169,92 @@ extension GitHubClient {
                 json["default_branch"] as? String ?? "main")
     }
 
+    private static func parseDate(_ value: Any?) -> Date? {
+        guard let s = value as? String else { return nil }
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = f.date(from: s) { return d }
+        f.formatOptions = [.withInternetDateTime]
+        return f.date(from: s)
+    }
+
+    private func runInfo(from r: [String: Any]) -> RunInfo {
+        RunInfo(id: r["id"] as? Int ?? 0,
+                name: r["name"] as? String ?? "",
+                status: r["status"] as? String ?? "",
+                conclusion: r["conclusion"] as? String,
+                htmlURL: r["html_url"] as? String ?? "",
+                headSHA: r["head_sha"] as? String ?? "",
+                headBranch: r["head_branch"] as? String ?? "",
+                event: r["event"] as? String ?? "",
+                displayTitle: r["display_title"] as? String ?? "",
+                createdAt: Self.parseDate(r["created_at"]),
+                updatedAt: Self.parseDate(r["updated_at"]),
+                runStartedAt: Self.parseDate(r["run_started_at"]))
+    }
+
     /// 直近のActions実行一覧（新しい順）。アップロードしたコミットSHAと照合して使う。
     func recentRuns(owner: String, repo: String, branch: String) async throws -> [RunInfo] {
         let b = branch.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? branch
         let json = try await request(method: "GET", path: "/repos/\(owner)/\(repo)/actions/runs?branch=\(b)&per_page=10")
         let runs = json["workflow_runs"] as? [[String: Any]] ?? []
-        return runs.map { r in
-            RunInfo(id: r["id"] as? Int ?? 0,
-                    name: r["name"] as? String ?? "",
-                    status: r["status"] as? String ?? "",
-                    conclusion: r["conclusion"] as? String,
-                    htmlURL: r["html_url"] as? String ?? "",
-                    headSHA: r["head_sha"] as? String ?? "")
+        return runs.map { runInfo(from: $0) }
+    }
+
+    /// ビルド履歴（新しい順、ブランチを問わない）。
+    func listRuns(owner: String, repo: String, perPage: Int = 30) async throws -> [RunInfo] {
+        let o = owner.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? owner
+        let r = repo.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? repo
+        let json = try await request(method: "GET",
+                                     path: "/repos/\(o)/\(r)/actions/runs?per_page=\(perPage)")
+        let runs = json["workflow_runs"] as? [[String: Any]] ?? []
+        return runs.map { runInfo(from: $0) }
+    }
+
+    /// ラン内のジョブとステップ。
+    func listJobs(owner: String, repo: String, runId: Int) async throws -> [JobInfo] {
+        let o = owner.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? owner
+        let r = repo.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? repo
+        let json = try await request(method: "GET",
+                                     path: "/repos/\(o)/\(r)/actions/runs/\(runId)/jobs?per_page=30")
+        let jobs = json["jobs"] as? [[String: Any]] ?? []
+        return jobs.map { j in
+            let steps = (j["steps"] as? [[String: Any]] ?? []).map { s in
+                StepInfo(number: s["number"] as? Int ?? 0,
+                         name: s["name"] as? String ?? "",
+                         status: s["status"] as? String ?? "",
+                         conclusion: s["conclusion"] as? String)
+            }
+            return JobInfo(id: j["id"] as? Int ?? 0,
+                           name: j["name"] as? String ?? "",
+                           status: j["status"] as? String ?? "",
+                           conclusion: j["conclusion"] as? String,
+                           htmlURL: j["html_url"] as? String ?? "",
+                           startedAt: Self.parseDate(j["started_at"]),
+                           completedAt: Self.parseDate(j["completed_at"]),
+                           steps: steps)
         }
+    }
+
+    /// ラン全体のログアーカイブ（ZIP）。
+    func downloadRunLogs(owner: String, repo: String, runId: Int) async throws -> Data {
+        let o = owner.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? owner
+        let r = repo.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? repo
+        guard let url = URL(string: "https://api.github.com/repos/\(o)/\(r)/actions/runs/\(runId)/logs") else {
+            throw GHError(message: "URLが不正です")
+        }
+        return try await ArtifactDownloader.download(url: url, token: token)
+    }
+
+    /// ジョブ1件のログ（テキスト）。
+    func downloadJobLog(owner: String, repo: String, jobId: Int) async throws -> String {
+        let o = owner.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? owner
+        let r = repo.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? repo
+        guard let url = URL(string: "https://api.github.com/repos/\(o)/\(r)/actions/jobs/\(jobId)/logs") else {
+            throw GHError(message: "URLが不正です")
+        }
+        let data = try await ArtifactDownloader.download(url: url, token: token)
+        return String(decoding: data, as: UTF8.self)
     }
 
     func listArtifacts(owner: String, repo: String, runId: Int) async throws -> [ArtifactInfo] {
@@ -169,7 +282,9 @@ final class ArtifactDownloader: NSObject, URLSessionDataDelegate {
     static func download(url: URL, token: String) async throws -> Data {
         let d = ArtifactDownloader()
         var req = URLRequest(url: url)
-        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        if !token.isEmpty {
+            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         return try await withCheckedThrowingContinuation { cont in
             d.continuation = cont
@@ -204,7 +319,7 @@ final class ArtifactDownloader: NSObject, URLSessionDataDelegate {
         } else if statusCode == 200 {
             continuation?.resume(returning: buffer)
         } else {
-            continuation?.resume(throwing: GHError(message: "成果物の取得に失敗しました (HTTP \(statusCode))"))
+            continuation?.resume(throwing: GHError(message: "取得に失敗しました (HTTP \(statusCode))"))
         }
         continuation = nil
     }

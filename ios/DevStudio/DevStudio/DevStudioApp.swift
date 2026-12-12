@@ -21,15 +21,18 @@ struct ContentView: View {
             UploadView(selectedTab: $selectedTab)
                 .tabItem { Label("アップロード", systemImage: "arrow.up.circle") }
                 .tag(0)
+            BuildView(selectedTab: $selectedTab)
+                .tabItem { Label("ビルド", systemImage: "hammer") }
+                .tag(1)
             InspectorView()
                 .tabItem { Label("検査", systemImage: "checkmark.shield") }
-                .tag(1)
+                .tag(2)
             SourceView()
                 .tabItem { Label("ソース", systemImage: "list.bullet.rectangle") }
-                .tag(2)
+                .tag(3)
             SettingsView()
                 .tabItem { Label("設定", systemImage: "gearshape") }
-                .tag(3)
+                .tag(4)
         }
     }
 }
