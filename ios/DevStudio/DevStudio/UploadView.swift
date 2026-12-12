@@ -13,7 +13,7 @@ struct UploadView: View {
     @State private var rawZip: Data? = nil
     @State private var extraction = ZipFiles.Extraction()
     @State private var stripTopFolder = true
-    @State private var commitMessage = "Upload via 開発工房"
+    @State private var commitMessage = "Upload via GHEditor"
     @State private var isBusy = false
     @State private var progressDone = 0
     @State private var progressTotal = 0
@@ -42,7 +42,7 @@ struct UploadView: View {
                 .frame(maxWidth: .infinity)
             }
             .background(Theme.pageBackground)
-            .navigationTitle("開発工房")
+            .navigationTitle("GHEditor")
             .sheet(isPresented: $showingRepoPicker) {
                 RepoPickerView()
                     .environmentObject(store)
@@ -400,7 +400,7 @@ struct UploadView: View {
                 owner: target.owner, repo: target.repo,
                 branch: store.branch.isEmpty ? "main" : store.branch,
                 files: extraction.files,
-                message: commitMessage.isEmpty ? "Upload via 開発工房" : commitMessage,
+                message: commitMessage.isEmpty ? "Upload via GHEditor" : commitMessage,
                 progress: { done, _ in
                     Task { @MainActor in progressDone = done }
                 })

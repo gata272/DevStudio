@@ -26,7 +26,7 @@ struct SourceSettings: Codable, Equatable {
     var repos: [SourceRepoEntry] = SourceSettings.defaultRepos
 
     static let defaultRepos: [SourceRepoEntry] = [
-        .init(repo: "DevStudio", name: "開発工房", bundleId: "com.example.devstudio",
+        .init(repo: "DevStudio", name: "GHEditor", bundleId: "com.example.devstudio",
               description: "ZIPアップロード、出荷前検査、配布ソース生成を1つに合わせた開発用アプリ。",
               category: "developer"),
         .init(repo: "Temporary", name: "出荷前検査", bundleId: "com.example.inspector",

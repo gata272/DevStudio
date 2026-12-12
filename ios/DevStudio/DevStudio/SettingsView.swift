@@ -70,7 +70,7 @@ struct SettingsView: View {
                         SectionLabel(title: "このアプリについて")
                         Card {
                             VStack(alignment: .leading, spacing: Theme.spaceM) {
-                                Text("開発工房は、GHアップローダ・出荷前検査・配布ソース生成を1つに合わせたものです。元のアプリとリポジトリはそのまま残っています。")
+                                Text("GHEditorは、GHアップローダ・出荷前検査・配布ソース生成を1つに合わせたものです。元のアプリとリポジトリはそのまま残っています。")
                                     .font(.subheadline)
                                 InfoRow(label: "現在のリポジトリ",
                                         value: store.selectedRepo.isEmpty ? "未選択" : store.selectedRepo)
