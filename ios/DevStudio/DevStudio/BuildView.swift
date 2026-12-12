@@ -10,19 +10,26 @@ struct BuildView: View {
     @State private var errorText = ""
     @State private var loadedRepo = ""
     @State private var path: [RunInfo] = []
+    @State private var latestIPAURL: URL? = nil
+    @State private var latestIPARepo = ""
+    @State private var isFetchingLatest = false
+    @State private var latestErrorText = ""
 
     var body: some View {
         NavigationStack(path: $path) {
-            VStack(alignment: .leading, spacing: Theme.spaceM) {
+            VStack(alignment: .leading, spacing: Theme.spaceS) {
                 RepoHeaderView(showsBranch: false)
                     .padding(.horizontal, Theme.spaceM)
-                    .padding(.top, Theme.spaceM)
+                    .padding(.top, Theme.spaceS)
+                latestArtifactSection
+                    .padding(.horizontal, Theme.spaceM)
                 content
             }
             .frame(maxWidth: 640)
             .frame(maxWidth: .infinity)
             .background(Theme.pageBackground)
             .navigationTitle("ビルド")
+            .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: RunInfo.self) { run in
                 RunDetailView(run: run)
                     .environmentObject(store)
@@ -41,6 +48,110 @@ struct BuildView: View {
     private var autoRefreshKey: String {
         let running = runs.contains(where: { $0.isRunning })
         return "\(store.selectedRepo)|\(running)|\(store.pendingBuildSHA ?? "")"
+    }
+
+    /// 最新の成功ビルド。履歴をタップしなくても成果物を取れるように常時出す。
+    private var latestSuccessRun: RunInfo? {
+        runs.first(where: { $0.status == "completed" && $0.conclusion == "success" })
+    }
+
+    private var latestArtifactReason: String? {
+        if store.token.isEmpty { return "設定タブでPATを入れると取得できます。" }
+        if store.parsedRepo == nil { return "先にリポジトリを選んでください。" }
+        if isLoading, runs.isEmpty { return "ビルド履歴を取得中です。" }
+        if runs.isEmpty {
+            return "成功したビルドがまだありません。ビルドが成功すると、ここから成果物を取得できます。"
+        }
+        if latestSuccessRun == nil {
+            return "成功したビルドがまだありません。ビルドが成功すると、ここから成果物を取得できます。"
+        }
+        return nil
+    }
+
+    private var latestArtifactSection: some View {
+        Card {
+            VStack(alignment: .leading, spacing: Theme.spaceS) {
+                if let latestIPAURL, latestIPARepo == store.selectedRepo {
+                    ShareLink(item: latestIPAURL) {
+                        Label("最新のIPAを共有（LiveContainerへ送る）",
+                              systemImage: "square.and.arrow.up")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .primaryButton()
+                    Button("最新の成果物を取り直す") {
+                        Task { await fetchLatestArtifact() }
+                    }
+                    .font(.caption.weight(.semibold))
+                    .frame(minHeight: 44)
+                    .disabled(isFetchingLatest)
+                } else {
+                    Button {
+                        Task { await fetchLatestArtifact() }
+                    } label: {
+                        HStack(spacing: Theme.spaceS) {
+                            if isFetchingLatest { ProgressView() }
+                            Label(isFetchingLatest ? "成果物を取得中…" : "最新の成果物を取得",
+                                  systemImage: "arrow.down.circle")
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .primaryButton()
+                    .disabled(isFetchingLatest || latestArtifactReason != nil)
+                }
+                if let run = latestSuccessRun {
+                    Text(latestRunCaption(run))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                }
+                if let reason = latestArtifactReason {
+                    Text(reason)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if !latestErrorText.isEmpty {
+                    Text(latestErrorText)
+                        .font(.caption)
+                        .foregroundStyle(Theme.accent)
+                }
+            }
+        }
+    }
+
+    private func latestRunCaption(_ run: RunInfo) -> String {
+        var parts = ["最新の成功ビルド"]
+        if !run.headSHA.isEmpty { parts.append(String(run.headSHA.prefix(7))) }
+        if let created = run.createdAt {
+            parts.append(Format.dateTime.string(from: created))
+        }
+        return parts.joined(separator: "  ")
+    }
+
+    private func fetchLatestArtifact() async {
+        guard let target = store.parsedRepo, let run = latestSuccessRun else { return }
+        isFetchingLatest = true
+        latestErrorText = ""
+        defer { isFetchingLatest = false }
+        do {
+            let client = GitHubClient(token: store.token)
+            let artifacts = try await client.listArtifacts(owner: target.owner,
+                                                           repo: target.repo,
+                                                           runId: run.id)
+            guard let artifact = artifacts.first else {
+                latestErrorText = "最新の成功ビルドに成果物がありません。workflowでartifactを添付しているか確かめてください。"
+                return
+            }
+            let data = try await client.downloadArtifact(owner: target.owner,
+                                                         repo: target.repo,
+                                                         artifactId: artifact.id)
+            latestIPAURL = try ZipFiles.extractFirstIPA(data: data)
+            latestIPARepo = store.selectedRepo
+        } catch {
+            latestErrorText = "成果物の取得に失敗しました。通信とPATの権限（Actionsの読み取り）を確かめて、もう一度試してください。(\(error.localizedDescription))"
+        }
     }
 
     @ViewBuilder
@@ -95,13 +206,15 @@ struct BuildView: View {
                         RunRow(run: run)
                     }
                     .frame(minHeight: 44)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 12,
+                                              bottom: 6, trailing: 12))
                 }
             } header: {
                 Text("直近\(runs.count)件")
                     .monospacedDigit()
             }
         }
-        .listStyle(.insetGrouped)
+        .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .refreshable { await reload() }
     }
@@ -110,7 +223,7 @@ struct BuildView: View {
                             buttonTitle: String?, action: (() -> Void)?) -> some View {
         VStack(alignment: .leading, spacing: Theme.spaceM) {
             Text(title)
-                .font(.headline)
+                .font(.subheadline.weight(.semibold))
             Text(message)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -184,9 +297,9 @@ private struct RunRow: View {
     let run: RunInfo
 
     var body: some View {
-        HStack(alignment: .top, spacing: Theme.spaceM) {
+        HStack(alignment: .top, spacing: Theme.spaceS) {
             statusIcon
-                .frame(width: 24)
+                .frame(width: 20)
             VStack(alignment: .leading, spacing: 2) {
                 Text(run.name.isEmpty ? "ビルド" : run.name)
                     .font(.subheadline.weight(.semibold))
@@ -209,7 +322,6 @@ private struct RunRow: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(run.isFailure ? Theme.accent : Color.secondary)
         }
-        .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
     }
 
@@ -380,7 +492,7 @@ struct RunDetailView: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(job.isFailure ? Theme.accent : Color.secondary)
                 }
-                .frame(minHeight: 44)
+                .frame(minHeight: 28)
 
                 ForEach(job.steps) { step in
                     HStack(spacing: Theme.spaceS) {
@@ -393,7 +505,7 @@ struct RunDetailView: View {
                             .truncationMode(.tail)
                         Spacer()
                     }
-                    .frame(minHeight: 28)
+                    .frame(minHeight: 22)
                 }
 
                 if job.isFailure {
@@ -528,8 +640,8 @@ struct RunDetailView: View {
                             ShareLink(item: ipaURL) {
                                 Label("IPAを共有（LiveContainerへ送る）",
                                       systemImage: "square.and.arrow.up")
-                                    .font(.headline)
-                                    .frame(maxWidth: .infinity, minHeight: 52)
+                                    .font(.subheadline.weight(.semibold))
+                                    .frame(maxWidth: .infinity, minHeight: 44)
                             }
                             .primaryButton()
                         }
@@ -553,8 +665,8 @@ struct RunDetailView: View {
                     } else if let logArchiveURL {
                         ShareLink(item: logArchiveURL) {
                             Label("ログアーカイブを共有", systemImage: "square.and.arrow.up")
-                                .font(.headline)
-                                .frame(maxWidth: .infinity, minHeight: 52)
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity, minHeight: 44)
                         }
                         .primaryButton()
                         Text("保存済み: \(logArchiveURL.lastPathComponent)")
@@ -569,9 +681,9 @@ struct RunDetailView: View {
                             HStack(spacing: Theme.spaceS) {
                                 if busyLabel == "logs" { ProgressView() }
                                 Text("ログアーカイブを取得")
-                                    .font(.headline)
+                                    .font(.subheadline.weight(.semibold))
                             }
-                            .frame(maxWidth: .infinity, minHeight: 52)
+                            .frame(maxWidth: .infinity, minHeight: 44)
                         }
                         .primaryButton()
                         .disabled(!busyLabel.isEmpty)

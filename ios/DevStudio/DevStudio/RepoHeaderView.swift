@@ -19,13 +19,13 @@ struct RepoHeaderView: View {
                     } label: {
                         HStack(spacing: Theme.spaceM) {
                             Image(systemName: "folder")
-                                .font(.title3)
+                                .font(.body)
                                 .foregroundStyle(Theme.accent)
                                 .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(store.selectedRepo.isEmpty
                                      ? "リポジトリを選ぶ" : store.selectedRepo)
-                                    .font(.headline)
+                                    .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(.primary)
                                     .lineLimit(1)
                                     .truncationMode(.middle)
@@ -93,11 +93,13 @@ struct RepoHeaderView: View {
                 .font(.subheadline.weight(isSelected ? .semibold : .regular))
                 .lineLimit(1)
                 .padding(.horizontal, Theme.spaceM)
-                .frame(minHeight: 44)
+                .frame(height: 32)
                 .foregroundStyle(isSelected ? Color.white : Color.primary)
                 .background(isSelected ? Theme.accent : Theme.cardBackground,
                             in: Capsule())
                 .overlay(Capsule().strokeBorder(Theme.line, lineWidth: isSelected ? 0 : 1))
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(name) に切り替え")

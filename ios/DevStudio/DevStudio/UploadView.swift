@@ -34,6 +34,7 @@ struct UploadView: View {
             }
             .background(Theme.pageBackground)
             .navigationTitle("GHEditor")
+            .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $showingZipPicker) {
                 DocumentPicker { url in handlePickedZip(url) }
             }
@@ -103,15 +104,15 @@ struct UploadView: View {
 
                         if !extraction.files.isEmpty {
                             Divider()
-                            ForEach(extraction.files.prefix(8), id: \.path) { file in
+                            ForEach(extraction.files.prefix(5), id: \.path) { file in
                                 Text(file.path)
                                     .font(.caption)
                                     .lineLimit(1)
                                     .truncationMode(.middle)
                                     .foregroundStyle(.secondary)
                             }
-                            if extraction.files.count > 8 {
-                                Text("ほか \(extraction.files.count - 8) 件")
+                            if extraction.files.count > 5 {
+                                Text("ほか \(extraction.files.count - 5) 件")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                     .monospacedDigit()
@@ -147,9 +148,9 @@ struct UploadView: View {
                         HStack {
                             if isBusy { ProgressView() }
                             Text(isBusy ? "送信中…" : "リポジトリへアップロード")
-                                .font(.headline)
+                                .font(.subheadline.weight(.semibold))
                         }
-                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .primaryButton()
                     .disabled(isBusy || uploadDisabledReason != nil)
@@ -191,8 +192,8 @@ struct UploadView: View {
                             selectedTab = 1
                         } label: {
                             Label("ビルドタブで確認", systemImage: "hammer")
-                                .font(.headline)
-                                .frame(maxWidth: .infinity, minHeight: 52)
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity, minHeight: 44)
                         }
                         .primaryButton()
                     } else {

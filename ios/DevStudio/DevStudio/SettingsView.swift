@@ -86,6 +86,7 @@ struct SettingsView: View {
             }
             .background(Theme.pageBackground)
             .navigationTitle("設定")
+            .navigationBarTitleDisplayMode(.inline)
         }
     }
 

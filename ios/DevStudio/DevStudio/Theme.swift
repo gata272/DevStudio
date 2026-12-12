@@ -2,15 +2,15 @@ import SwiftUI
 import UIKit
 
 /// 仮設工房の共通テーマ。
-/// 紙色の背景、墨色の文字、強い色は朱色1色のみ。余白は 8 / 16 / 24。
+/// 紙色の背景、墨色の文字、強い色は朱色1色のみ。余白は 6 / 12 / 16（密度優先）。
 enum Theme {
     static let accent = Color(red: 0.780, green: 0.243, blue: 0.114) // 朱色
     static let accentSoft = accent.opacity(0.12)
 
-    static let spaceS: CGFloat = 8
-    static let spaceM: CGFloat = 16
-    static let spaceL: CGFloat = 24
-    static let spaceXL: CGFloat = 40
+    static let spaceS: CGFloat = 6
+    static let spaceM: CGFloat = 12
+    static let spaceL: CGFloat = 16
+    static let spaceXL: CGFloat = 24
 
     /// 紙色（ライト）/ 墨に近い暗色（ダーク）
     static let pageBackground = Color(uiColor: UIColor { trait in
@@ -35,9 +35,9 @@ struct Card<Content: View>: View {
             .padding(Theme.spaceM)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.cardBackground)
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .strokeBorder(Theme.line, lineWidth: 1)
             )
     }
@@ -49,7 +49,7 @@ struct SectionLabel: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).font(.subheadline.weight(.semibold))
+            Text(title).font(.footnote.weight(.semibold))
             Spacer()
             if let detail {
                 Text(detail).font(.caption).foregroundStyle(.secondary)

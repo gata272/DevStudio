@@ -251,6 +251,7 @@ struct SourceView: View {
             }
             .background(Theme.pageBackground)
             .navigationTitle("配布ソース")
+            .navigationBarTitleDisplayMode(.inline)
             .onChange(of: settings) { _, newValue in
                 DocStore.save(newValue, to: "source-settings.json")
             }
@@ -284,7 +285,7 @@ struct SourceView: View {
                         HStack(spacing: Theme.spaceM) {
                             Toggle(entry.name.isEmpty ? entry.repo : entry.name,
                                    isOn: $entry.enabled)
-                                .font(.headline)
+                                .font(.subheadline.weight(.semibold))
                             Button(role: .destructive) {
                                 deleteEntry(entry)
                             } label: {
@@ -355,9 +356,9 @@ struct SourceView: View {
                         HStack {
                             if isGenerating { ProgressView() }
                             Text(isGenerating ? "Releaseを取得中…" : "取得してapps.jsonを生成")
-                                .font(.headline)
+                                .font(.subheadline.weight(.semibold))
                         }
-                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .primaryButton()
                     .disabled(isGenerating || settings.owner.isEmpty)

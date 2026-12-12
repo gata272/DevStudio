@@ -38,6 +38,7 @@ struct InspectorView: View {
                 }
             }
             .navigationTitle("検査")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if let report {
                     ToolbarItem(placement: .secondaryAction) {
@@ -77,12 +78,12 @@ struct InspectorView: View {
     private var emptyState: some View {
         VStack(spacing: Theme.spaceM) {
             Image(systemName: "checkmark.shield")
-                .font(.system(size: 40, weight: .light))
+                .font(.system(size: 28, weight: .light))
                 .foregroundStyle(Theme.accent)
                 .accessibilityHidden(true)
             Text("IPAやプロジェクトZIPを\n出荷前に検査します")
                 .multilineTextAlignment(.center)
-                .font(.headline)
+                .font(.subheadline.weight(.semibold))
             Text(".appexの混入、空白アイコン、ゴミファイル、\n秘密情報のパターン、サイズ内訳を確認します。\nファイルは端末の外へ送られません。")
                 .multilineTextAlignment(.center)
                 .font(.subheadline)
@@ -221,7 +222,7 @@ struct InspectorView: View {
                 .foregroundStyle(warnCount > 0 ? Theme.accent : Color.secondary)
                 .accessibilityHidden(true)
             Text(warnCount > 0 ? "要修正 \(warnCount)件" : "要修正はありません")
-                .font(.headline)
+                .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
         }
         .padding(.vertical, 4)
