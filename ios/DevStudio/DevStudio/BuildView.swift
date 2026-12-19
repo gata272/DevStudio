@@ -14,6 +14,7 @@ struct BuildView: View {
     @State private var latestIPARepo = ""
     @State private var isFetchingLatest = false
     @State private var latestErrorText = ""
+    @State private var runFilter: Int = 0  // 0=すべて 1=失敗 2=実行中
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -187,6 +188,14 @@ struct BuildView: View {
         }
     }
 
+    private var filteredRuns: [RunInfo] {
+        switch runFilter {
+        case 1: return runs.filter { $0.isFailure }
+        case 2: return runs.filter { $0.isRunning }
+        default: return runs
+        }
+    }
+
     private var runList: some View {
         List {
             if !errorText.isEmpty {
@@ -201,7 +210,19 @@ struct BuildView: View {
                 }
             }
             Section {
-                ForEach(runs) { run in
+                Picker("状態", selection: $runFilter) {
+                    Text("すべて").tag(0)
+                    Text("失敗").tag(1)
+                    Text("実行中").tag(2)
+                }
+                .pickerStyle(.segmented)
+                .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
+                if filteredRuns.isEmpty {
+                    Text(runFilter == 1 ? "失敗したビルドはありません。" : "実行中のビルドはありません。")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(filteredRuns) { run in
                     NavigationLink(value: run) {
                         RunRow(run: run)
                     }
@@ -210,7 +231,7 @@ struct BuildView: View {
                                               bottom: 6, trailing: 12))
                 }
             } header: {
-                Text("直近\(runs.count)件")
+                Text("直近\(filteredRuns.count)件")
                     .monospacedDigit()
             }
         }
