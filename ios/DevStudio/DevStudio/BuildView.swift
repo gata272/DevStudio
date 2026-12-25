@@ -15,6 +15,7 @@ struct BuildView: View {
     @State private var isFetchingLatest = false
     @State private var latestErrorText = ""
     @State private var runFilter: Int = 0  // 0=すべて 1=失敗 2=実行中
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -41,6 +42,15 @@ struct BuildView: View {
             }
             .task(id: autoRefreshKey) {
                 await autoRefreshLoop()
+            }
+            .onAppear {
+                // 別経由（Museのpush等）のビルドも、タブを開くたびに拾う
+                Task { await reload() }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active {
+                    Task { await reload() }
+                }
             }
         }
     }
@@ -99,7 +109,7 @@ struct BuildView: View {
                         .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .primaryButton()
-                    .disabled(isFetchingLatest || latestArtifactReason != nil)
+                    .disabled(isFetchingLatest || store.token.isEmpty || store.parsedRepo == nil)
                 }
                 if let run = latestSuccessRun {
                     Text(latestRunCaption(run))
@@ -116,7 +126,7 @@ struct BuildView: View {
                 if !latestErrorText.isEmpty {
                     Text(latestErrorText)
                         .font(.caption)
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.danger)
                 }
             }
         }
@@ -132,10 +142,16 @@ struct BuildView: View {
     }
 
     private func fetchLatestArtifact() async {
-        guard let target = store.parsedRepo, let run = latestSuccessRun else { return }
+        guard let target = store.parsedRepo else { return }
         isFetchingLatest = true
         latestErrorText = ""
         defer { isFetchingLatest = false }
+        // 別経由でビルドされた分も拾えるよう、取得前に履歴を必ず取り直す
+        await reload()
+        guard let run = latestSuccessRun else {
+            latestErrorText = "成功したビルドがまだありません。ビルド完了後に、もう一度試してください。"
+            return
+        }
         do {
             let client = GitHubClient(token: store.token)
             let artifacts = try await client.listArtifacts(owner: target.owner,
@@ -202,7 +218,7 @@ struct BuildView: View {
                 Section {
                     HStack(alignment: .top, spacing: Theme.spaceS) {
                         Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(Theme.accent)
+                            .foregroundStyle(Theme.danger)
                             .accessibilityHidden(true)
                         Text(errorText)
                             .font(.subheadline)
@@ -341,7 +357,7 @@ private struct RunRow: View {
             Spacer()
             Text(statusLabel)
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(run.isFailure ? Theme.accent : Color.secondary)
+                .foregroundStyle(run.isFailure ? Theme.danger : Color.secondary)
         }
         .accessibilityElement(children: .combine)
     }
@@ -356,7 +372,7 @@ private struct RunRow: View {
                 .accessibilityHidden(true)
         } else if run.isFailure {
             Image(systemName: "xmark.circle.fill")
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Theme.danger)
                 .accessibilityHidden(true)
         } else {
             Image(systemName: "minus.circle")
@@ -422,7 +438,7 @@ struct RunDetailView: View {
                 if !errorText.isEmpty {
                     HStack(alignment: .top, spacing: Theme.spaceS) {
                         Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(Theme.accent)
+                            .foregroundStyle(Theme.danger)
                             .accessibilityHidden(true)
                         Text(errorText)
                             .font(.subheadline)
@@ -511,7 +527,7 @@ struct RunDetailView: View {
                     Spacer()
                     Text(jobStatusLabel(job))
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(job.isFailure ? Theme.accent : Color.secondary)
+                        .foregroundStyle(job.isFailure ? Theme.danger : Color.secondary)
                 }
                 .frame(minHeight: 28)
 
@@ -521,7 +537,7 @@ struct RunDetailView: View {
                             .frame(width: 20)
                         Text(step.name)
                             .font(.caption)
-                            .foregroundStyle(step.isFailure ? Theme.accent : Color.primary)
+                            .foregroundStyle(step.isFailure ? Theme.danger : Color.primary)
                             .lineLimit(1)
                             .truncationMode(.tail)
                         Spacer()
@@ -552,7 +568,7 @@ struct RunDetailView: View {
                     ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                         Text(line)
                             .font(.caption.monospaced())
-                            .foregroundStyle(Theme.accent)
+                            .foregroundStyle(Theme.danger)
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -588,7 +604,7 @@ struct RunDetailView: View {
                 .accessibilityHidden(true)
         } else if job.isFailure {
             Image(systemName: "xmark.circle.fill")
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Theme.danger)
                 .accessibilityHidden(true)
         } else {
             Image(systemName: "minus.circle")
@@ -623,7 +639,7 @@ struct RunDetailView: View {
         } else if step.isFailure {
             Image(systemName: "xmark")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Theme.danger)
                 .accessibilityHidden(true)
         } else {
             Image(systemName: "minus")

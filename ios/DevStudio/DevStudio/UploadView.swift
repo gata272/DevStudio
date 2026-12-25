@@ -91,7 +91,7 @@ struct UploadView: View {
                         if stripTopFolder, extraction.topFolder == ".github" {
                             HStack(alignment: .top, spacing: Theme.spaceS) {
                                 Image(systemName: "exclamationmark.triangle.fill")
-                                    .foregroundStyle(Theme.accent)
+                                    .foregroundStyle(Theme.danger)
                                     .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text("このままだと .github が取り除かれ、workflowが置かれません。")
@@ -180,7 +180,7 @@ struct UploadView: View {
                         HStack(alignment: .top, spacing: Theme.spaceS) {
                             Image(systemName: statusIsError
                                   ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                                .foregroundStyle(statusIsError ? Theme.accent : Color.secondary)
+                                .foregroundStyle(statusIsError ? Theme.danger : Color.secondary)
                                 .accessibilityHidden(true)
                             Text(statusText)
                                 .font(.subheadline)

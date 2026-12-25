@@ -219,7 +219,7 @@ struct InspectorView: View {
         return HStack(spacing: Theme.spaceM) {
             Image(systemName: warnCount > 0
                   ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                .foregroundStyle(warnCount > 0 ? Theme.accent : Color.secondary)
+                .foregroundStyle(warnCount > 0 ? Theme.danger : Color.secondary)
                 .accessibilityHidden(true)
             Text(warnCount > 0 ? "要修正 \(warnCount)件" : "要修正はありません")
                 .font(.subheadline.weight(.semibold))
@@ -273,7 +273,7 @@ struct InspectorView: View {
     private func iconColor(for level: InspectionCheck.Level) -> Color {
         switch level {
         case .ok: return .secondary
-        case .warn: return Theme.accent
+        case .warn: return Theme.danger
         case .info: return .secondary
         }
     }

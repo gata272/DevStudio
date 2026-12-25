@@ -1,28 +1,21 @@
 import SwiftUI
 import UIKit
 
-/// 仮設工房の共通テーマ。
-/// 紙色の背景、墨色の文字、強い色は朱色1色のみ。余白は 6 / 12 / 16（密度優先）。
+/// 共通テーマ。純正アプリに寄せた青のアクセントとシステム背景。
+/// 余白は 6 / 12 / 16（密度優先）。
 enum Theme {
-    static let accent = Color(red: 0.780, green: 0.243, blue: 0.114) // 朱色
+    static let accent = Color(uiColor: .systemBlue)
     static let accentSoft = accent.opacity(0.12)
+    /// 失敗・警告だけに使う赤（アクセントとは分ける）
+    static let danger = Color(uiColor: .systemRed)
 
     static let spaceS: CGFloat = 6
     static let spaceM: CGFloat = 12
     static let spaceL: CGFloat = 16
     static let spaceXL: CGFloat = 24
 
-    /// 紙色（ライト）/ 墨に近い暗色（ダーク）
-    static let pageBackground = Color(uiColor: UIColor { trait in
-        trait.userInterfaceStyle == .dark
-            ? UIColor(red: 0.086, green: 0.078, blue: 0.059, alpha: 1)
-            : UIColor(red: 0.980, green: 0.973, blue: 0.957, alpha: 1)
-    })
-    static let cardBackground = Color(uiColor: UIColor { trait in
-        trait.userInterfaceStyle == .dark
-            ? UIColor(red: 0.125, green: 0.114, blue: 0.090, alpha: 1)
-            : UIColor.white
-    })
+    static let pageBackground = Color(uiColor: .systemGroupedBackground)
+    static let cardBackground = Color(uiColor: .secondarySystemGroupedBackground)
     static let line = Color.primary.opacity(0.10)
 }
 

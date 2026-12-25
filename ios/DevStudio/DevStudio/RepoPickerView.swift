@@ -66,7 +66,7 @@ struct RepoPickerView: View {
                 } footer: {
                     if !message.isEmpty {
                         Text(message)
-                            .foregroundStyle(messageIsError ? Theme.accent : Color.secondary)
+                            .foregroundStyle(messageIsError ? Theme.danger : Color.secondary)
                     }
                 }
 

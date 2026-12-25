@@ -373,7 +373,7 @@ struct SourceView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("直すところが \(problems.count) 件あります")
                                 .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(Theme.accent)
+                                .foregroundStyle(Theme.danger)
                             ForEach(problems, id: \.self) { problem in
                                 Text(problem).font(.caption)
                             }

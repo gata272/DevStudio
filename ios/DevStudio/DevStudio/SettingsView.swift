@@ -56,7 +56,7 @@ struct SettingsView: View {
                                               ? "exclamationmark.triangle.fill"
                                               : "checkmark.circle.fill")
                                             .foregroundStyle(messageIsError
-                                                             ? Theme.accent : Color.secondary)
+                                                             ? Theme.danger : Color.secondary)
                                             .accessibilityHidden(true)
                                         Text(message)
                                             .font(.subheadline)
