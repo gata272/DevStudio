@@ -62,6 +62,7 @@ struct RepoHeaderView: View {
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                                 .frame(maxWidth: 180)
+                                .accessibilityLabel("ブランチ")
                         }
                         .font(.subheadline)
                     }
@@ -94,7 +95,6 @@ struct RepoHeaderView: View {
                 .font(.subheadline.weight(isSelected ? .semibold : .regular))
                 .lineLimit(1)
                 .padding(.horizontal, Theme.spaceM)
-                .frame(height: 32)
                 .foregroundStyle(isSelected ? Color.white : Color.primary)
                 .background(isSelected ? Theme.accent : Theme.cardBackground,
                             in: Capsule())

@@ -173,6 +173,7 @@ struct RepoPickerView: View {
         }
         .pressable()
         .accessibilityLabel("\(repo.fullName) を使う")
+        .accessibilityValue(repo.isPrivate ? "Private、既定ブランチ \(repo.defaultBranch)" : "既定ブランチ \(repo.defaultBranch)")
         .accessibilityAddTraits(repo.fullName == store.selectedRepo ? .isSelected : [])
     }
 

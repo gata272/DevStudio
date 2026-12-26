@@ -101,7 +101,7 @@ struct BuildView: View {
                         Task { await fetchLatestArtifact() }
                     } label: {
                         HStack(spacing: Theme.spaceS) {
-                            if isFetchingLatest { ProgressView() }
+                            if isFetchingLatest { ProgressView().accessibilityHidden(true) }
                             Label(isFetchingLatest ? "成果物を取得中…" : "最新の成果物を取得",
                                   systemImage: "arrow.down.circle")
                                 .font(.subheadline.weight(.semibold))
@@ -488,6 +488,7 @@ struct RunDetailView: View {
                         .foregroundStyle(job.isFailure ? Theme.danger : Color.secondary)
                 }
                 .frame(minHeight: 28)
+                .accessibilityElement(children: .combine)
 
                 ForEach(job.steps) { step in
                     HStack(spacing: Theme.spaceS) {
@@ -500,6 +501,7 @@ struct RunDetailView: View {
                         Spacer()
                     }
                     .frame(minHeight: 22)
+                    .accessibilityElement(children: .combine)
                 }
 
                 if job.isFailure {
@@ -548,7 +550,7 @@ struct RunDetailView: View {
                 Task { await fetchJobLog(job) }
             } label: {
                 HStack(spacing: Theme.spaceS) {
-                    if busyLabel == "job-\(job.id)" { ProgressView() }
+                    if busyLabel == "job-\(job.id)" { ProgressView().accessibilityHidden(true) }
                     Text("エラーを表示")
                 }
                 .frame(minHeight: 44)
@@ -651,7 +653,7 @@ struct RunDetailView: View {
                             Task { await fetchLogArchive() }
                         } label: {
                             HStack(spacing: Theme.spaceS) {
-                                if busyLabel == "logs" { ProgressView() }
+                                if busyLabel == "logs" { ProgressView().accessibilityHidden(true) }
                                 Text("ログアーカイブを取得")
                                     .font(.subheadline.weight(.semibold))
                             }

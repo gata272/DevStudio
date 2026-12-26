@@ -80,6 +80,8 @@ struct UploadView: View {
                         .contentShape(Rectangle())
                     }
                     .pressable()
+                    .accessibilityLabel(zipName.isEmpty ? "ZIPを選ぶ" : "選択中のZIP、\(zipName)")
+                    .accessibilityHint("タップするとZIPを選び直せます")
 
                     if rawZip != nil {
                         Toggle("最上位フォルダを取り除く", isOn: $stripTopFolder)
@@ -138,18 +140,20 @@ struct UploadView: View {
                 VStack(alignment: .leading, spacing: Theme.spaceM) {
                     VStack(alignment: .leading, spacing: Theme.spaceXS) {
                         TextField("コミットメッセージ", text: $commitMessage)
+                            .accessibilityLabel("コミットメッセージ")
                             .font(.subheadline)
                             .textInputAutocapitalization(.never)
                             .submitLabel(.done)
-                            .frame(minHeight: 36)
+                            .frame(minHeight: 44)
                         Hairline()
+                            .accessibilityHidden(true)
                     }
 
                     Button {
                         Task { await upload() }
                     } label: {
                         HStack {
-                            if isBusy { ProgressView() }
+                            if isBusy { ProgressView().accessibilityHidden(true) }
                             Text(isBusy ? "送信中…" : "リポジトリへアップロード")
                                 .font(.subheadline.weight(.semibold))
                         }
@@ -178,7 +182,7 @@ struct UploadView: View {
                     }
 
                     if isBusy, progressTotal > 0 {
-                        ProgressView(value: Double(progressDone),
+                        ProgressView("アップロードの進捗", value: Double(progressDone),
                                      total: Double(progressTotal))
                         Text("\(progressDone) / \(progressTotal) ファイルを送信中（\(Format.percent(progressTotal > 0 ? Double(progressDone) / Double(progressTotal) : 0))）")
                             .font(.caption)

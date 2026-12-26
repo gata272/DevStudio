@@ -44,6 +44,7 @@ struct SettingsView: View {
                                     }
                                     .buttonStyle(.borderless)
                                     .accessibilityLabel(showToken ? "PATを隠す" : "PATを表示")
+                                    .accessibilityHint("GitHubの個人アクセストークンの表示を切り替えます")
                                 }
                                 Hairline()
                                 Text("表示に切り替えると外部キーボードが使えます。PATはKeychainのみに保存され、api.github.com以外へ送られません。")
@@ -61,7 +62,7 @@ struct SettingsView: View {
                                     Task { await testConnection() }
                                 } label: {
                                     HStack(spacing: Theme.spaceS) {
-                                        if isTesting { ProgressView().controlSize(.small) }
+                                        if isTesting { ProgressView().controlSize(.small).accessibilityHidden(true) }
                                         Text(isTesting ? "確認中…" : "接続をテスト")
                                             .font(.subheadline.weight(.semibold))
                                     }

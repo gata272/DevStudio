@@ -164,9 +164,11 @@ struct InspectorView: View {
                             InfoRow(label: ".\(item.ext)（\(item.count)件）",
                                     value: Format.bytes(item.size), mono: true)
                             ProportionBar(ratio: maxSize > 0
-                                          ? Double(item.size) / Double(maxSize) : 0)
+                                          ? Double(item.size) / Double(maxSize) : 0,
+                                          accessibilityLabelText: ".\(item.ext)のサイズ割合")
                         }
                         .padding(.vertical, 2)
+                        .accessibilityElement(children: .combine)
                     }
                 } header: {
                     Text("拡張子別のサイズ")
@@ -189,7 +191,8 @@ struct InspectorView: View {
                                     .foregroundStyle(.secondary)
                             }
                             ProportionBar(ratio: maxSize > 0
-                                          ? Double(item.size) / Double(maxSize) : 0)
+                                          ? Double(item.size) / Double(maxSize) : 0,
+                                          accessibilityLabelText: "\(item.name)のサイズ割合")
                         }
                         .padding(.vertical, 2)
                         .accessibilityElement(children: .combine)

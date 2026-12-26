@@ -76,6 +76,7 @@ struct SectionLabel: View {
         }
         .padding(.horizontal, Theme.spaceXS)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -94,8 +95,11 @@ struct InfoRow: View {
                 .multilineTextAlignment(.trailing)
                 .monospacedDigit()
                 .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .font(.subheadline)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(label)、\(value)")
     }
 }
 
@@ -122,6 +126,17 @@ enum StatusKind {
         }
     }
 
+    var accessibilityText: String {
+        switch self {
+        case .running: return "実行中"
+        case .success: return "成功"
+        case .failure: return "失敗"
+        case .warning: return "警告"
+        case .info: return "情報"
+        case .neutral: return "中止または未実施"
+        }
+    }
+
     var color: Color {
         switch self {
         case .running: return Theme.accent
@@ -135,6 +150,8 @@ enum StatusKind {
 struct StatusMark: View {
     let kind: StatusKind
     var small: Bool = false
+    @ScaledMetric(relativeTo: .body) private var markWidth: CGFloat = 20
+    @ScaledMetric(relativeTo: .caption) private var smallMarkWidth: CGFloat = 16
 
     var body: some View {
         Group {
@@ -146,8 +163,9 @@ struct StatusMark: View {
                     .foregroundStyle(kind.color)
             }
         }
-        .frame(width: small ? 16 : 20)
-        .accessibilityHidden(true)
+        .frame(width: small ? smallMarkWidth : markWidth)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(kind.accessibilityText)
     }
 }
 
@@ -164,7 +182,8 @@ struct StatusLabel: View {
                 .foregroundStyle(kind == .failure || kind == .warning
                                  ? Theme.danger : Color.secondary)
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(text)
     }
 }
 
@@ -184,7 +203,8 @@ struct NoticeRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .fixedSize(horizontal: false, vertical: true)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(kind.accessibilityText)。\(text)")
     }
 }
 
@@ -199,7 +219,7 @@ struct EmptyStateView: View {
     var body: some View {
         VStack(spacing: Theme.spaceM) {
             Image(systemName: symbol)
-                .font(.system(size: 28, weight: .light))
+                .font(.largeTitle.weight(.light))
                 .foregroundStyle(Theme.accent)
                 .accessibilityHidden(true)
             Text(title)
@@ -230,12 +250,15 @@ struct LoadingRow: View {
     var body: some View {
         HStack(spacing: Theme.spaceM) {
             ProgressView().controlSize(.small)
+                .accessibilityHidden(true)
             Text(text)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
         .frame(minHeight: 44)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(text)
+        .accessibilityAddTraits(.updatesFrequently)
     }
 }
 
@@ -261,8 +284,10 @@ struct LabeledField: View {
             .font(mono ? .subheadline.monospaced() : .subheadline)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
-            .frame(minHeight: 36)
+            .frame(minHeight: 44)
+            .accessibilityLabel(label)
             Hairline()
+                .accessibilityHidden(true)
         }
     }
 }
@@ -271,12 +296,13 @@ struct LabeledField: View {
 struct IconTile: View {
     let symbol: String
     var filled: Bool = false
+    @ScaledMetric(relativeTo: .subheadline) private var tileSize: CGFloat = 32
 
     var body: some View {
         Image(systemName: symbol)
             .font(.subheadline)
             .foregroundStyle(filled ? Color.white : Theme.accent)
-            .frame(width: 32, height: 32)
+            .frame(width: tileSize, height: tileSize)
             .background(filled ? Theme.accent : Theme.accentSoft,
                         in: RoundedRectangle(cornerRadius: Theme.radiusSmall,
                                              style: .continuous))
@@ -288,6 +314,8 @@ struct IconTile: View {
 struct ProportionBar: View {
     /// 0...1
     let ratio: Double
+    var accessibilityLabelText: String = "割合"
+    @ScaledMetric(relativeTo: .caption) private var barHeight: CGFloat = 4
 
     var body: some View {
         GeometryReader { geo in
@@ -297,8 +325,10 @@ struct ProportionBar: View {
                     .frame(width: max(3, geo.size.width * min(max(ratio, 0), 1)))
             }
         }
-        .frame(height: 4)
-        .accessibilityHidden(true)
+        .frame(height: barHeight)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityLabelText)
+        .accessibilityValue(Format.percent(min(max(ratio, 0), 1)))
     }
 }
 

@@ -296,6 +296,7 @@ struct SourceView: View {
                             }
                             .buttonStyle(.borderless)
                             .accessibilityLabel("\(entry.name)を一覧から削除")
+                            .accessibilityHint("配布ソースの生成対象から外します")
                         }
                         if entry.enabled {
                             field("アプリ名", text: $entry.name)
@@ -351,7 +352,7 @@ struct SourceView: View {
             Task { await generate() }
         } label: {
             HStack(spacing: Theme.spaceS) {
-                if isGenerating { ProgressView() }
+                if isGenerating { ProgressView().accessibilityHidden(true) }
                 Text(isGenerating ? "Releaseを取得中…" : "取得してapps.jsonを生成")
                     .font(.subheadline.weight(.semibold))
             }
