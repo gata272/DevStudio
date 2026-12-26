@@ -14,7 +14,7 @@ struct DevStudioApp: App {
 }
 
 struct ContentView: View {
-    @State private var selectedTab = 0
+    @State private var selectedTab = 1 // 起動時はビルドタブ
 
     var body: some View {
         TabView(selection: $selectedTab) {

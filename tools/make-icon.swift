@@ -26,7 +26,7 @@ chevron.addLine(to: CGPoint(x: S * 0.30, y: S * 0.32))
 ctx.addPath(chevron)
 ctx.strokePath()
 // vermilion underscore "_"
-ctx.setStrokeColor(red: 0.780, green: 0.243, blue: 0.114, alpha: 1)
+ctx.setStrokeColor(red: 0.130, green: 0.380, blue: 0.780, alpha: 1)
 let underscore = CGMutablePath()
 underscore.move(to: CGPoint(x: S * 0.60, y: S * 0.32))
 underscore.addLine(to: CGPoint(x: S * 0.82, y: S * 0.32))
