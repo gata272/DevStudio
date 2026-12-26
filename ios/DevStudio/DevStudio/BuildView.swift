@@ -12,6 +12,7 @@ struct BuildView: View {
     @State private var path: [RunInfo] = []
     @State private var latestIPAURL: URL? = nil
     @State private var latestIPARepo = ""
+    @State private var latestIPARunID: Int? = nil
     @State private var isFetchingLatest = false
     @State private var latestErrorText = ""
     @AppStorage("build.runFilter") private var runFilter: Int = 0  // 0=すべて 1=失敗 2=実行中（記憶する）
@@ -82,7 +83,8 @@ struct BuildView: View {
     private var latestArtifactSection: some View {
         Card {
             VStack(alignment: .leading, spacing: Theme.spaceS) {
-                if let latestIPAURL, latestIPARepo == store.selectedRepo {
+                if let latestIPAURL, latestIPARepo == store.selectedRepo,
+                   latestIPARunID == latestSuccessRun?.id {
                     ShareLink(item: latestIPAURL) {
                         Label("最新のIPAを共有（LiveContainerへ送る）",
                               systemImage: "square.and.arrow.up")
@@ -90,13 +92,20 @@ struct BuildView: View {
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .primaryButton()
-                    Button("最新の成果物を取り直す") {
+                    Button(latestIPARunID != nil && latestSuccessRun != nil
+                           ? "新しいビルドの成果物を取得" : "最新の成果物を取り直す") {
                         Task { await fetchLatestArtifact() }
                     }
                     .font(.caption.weight(.semibold))
                     .frame(minHeight: 44)
                     .disabled(isFetchingLatest)
                 } else {
+                    if latestIPAURL != nil, latestIPARepo == store.selectedRepo,
+                       latestIPARunID != nil {
+                        Text("取得済みのIPAより新しい成功ビルドがあります。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                     Button {
                         Task { await fetchLatestArtifact() }
                     } label: {
@@ -164,6 +173,7 @@ struct BuildView: View {
                                                          artifactId: artifact.id)
             latestIPAURL = try ZipFiles.extractFirstIPA(data: data)
             latestIPARepo = store.selectedRepo
+            latestIPARunID = run.id
         } catch {
             latestErrorText = "成果物の取得に失敗しました。通信とPATの権限（Actionsの読み取り）を確かめて、もう一度試してください。(\(error.localizedDescription))"
         }
