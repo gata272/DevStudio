@@ -115,7 +115,7 @@ struct RepoPickerView: View {
             .navigationTitle("リポジトリを選ぶ")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, prompt: "リポジトリ名で検索")
-            .searchFocused($searchFocused)
+            .modifier(SearchFocusModifier(focused: $searchFocused))
             // 開いたらすぐ打てる。最近使ったものは検索なしでも先頭にある
             .onAppear {
                 if store.recentRepos.count > 3 { searchFocused = true }
@@ -209,6 +209,19 @@ struct RepoPickerView: View {
         } catch {
             message = "作成できませんでした。名前の重複とPATのAdministration権限を確認してください。(\(error.localizedDescription))"
             messageIsError = true
+        }
+    }
+}
+
+/// searchFocused は iOS 18 以降のため、iOS 17 では何もしない。
+private struct SearchFocusModifier: ViewModifier {
+    var focused: FocusState<Bool>.Binding
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.searchFocused(focused)
+        } else {
+            content
         }
     }
 }
