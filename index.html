@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GHEditor</title>
+<style>
+:root{
+  --accent:#007aff; --danger:#ff3b30; --ok:#34c759; --warn:#ff9500;
+  --bg:#f2f2f7; --card:#fff; --text:#000; --sub:rgba(60,60,67,.6);
+  --line:rgba(60,60,67,.18); --fill:rgba(118,118,128,.12);
+}
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#000; --card:#1c1c1e; --text:#fff; --sub:rgba(235,235,245,.6);
+    --line:rgba(84,84,88,.5); --fill:rgba(118,118,128,.24); }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;
+  background:var(--bg);color:var(--text);padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 82%,transparent);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  padding:calc(10px + env(safe-area-inset-top)) 16px 8px;border-bottom:1px solid var(--line)}
+header h1{font-size:17px;margin:0;text-align:center}
+header .repo{text-align:center;font-size:12px;color:var(--sub);margin-top:2px;
+  font-family:ui-monospace,monospace;word-break:break-all}
+main{max-width:640px;margin:0 auto;padding:12px 16px}
+section{display:none} section.on{display:block}
+.card{background:var(--card);border-radius:14px;padding:12px;margin-bottom:12px}
+label{font-size:13px;color:var(--sub);display:block;margin-bottom:6px}
+input[type=text],input[type=password],input[type=search],textarea{
+  width:100%;font-size:16px;color:var(--text);background:var(--fill);
+  border:none;border-radius:10px;padding:11px 12px;outline:none;font-family:inherit}
+textarea{font-family:ui-monospace,monospace;font-size:13px;line-height:1.5;min-height:50vh;resize:vertical}
+button{font-family:inherit;font-size:15px;border:none;border-radius:10px;cursor:pointer;
+  min-height:44px;padding:0 16px;background:var(--fill);color:var(--accent);font-weight:600}
+button:active{transform:scale(.97);opacity:.85}
+button.primary{background:var(--accent);color:#fff;width:100%}
+button:disabled{opacity:.4}
+.note{font-size:12px;color:var(--sub);margin-top:8px;line-height:1.5}
+.err{background:color-mix(in srgb,var(--danger) 12%,transparent);color:var(--danger);
+  border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:12px;line-height:1.5}
+.ok{background:color-mix(in srgb,var(--ok) 14%,transparent);border-radius:10px;
+  padding:10px 12px;font-size:13px;margin-bottom:12px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;background:var(--card);border:1px solid var(--line);color:var(--text);
+  border-radius:999px;min-height:36px;font-size:13px;font-family:ui-monospace,monospace}
+.chip.sel{background:var(--accent);color:#fff;border-color:var(--accent)}
+.row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);
+  color:var(--text);border-radius:0;padding:10px 12px;font-weight:400;min-height:52px}
+.list{border-radius:14px;overflow:hidden;margin-bottom:12px}
+.list .row + .row{border-top:1px solid var(--line)}
+.row .grow{flex:1;min-width:0}
+.row .t{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .s{font-size:12px;color:var(--sub);margin-top:2px;font-family:ui-monospace,monospace;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.dot.ok{background:var(--ok)} .dot.ng{background:var(--danger)}
+.dot.run{background:var(--warn)} .dot.wait{background:var(--sub)}
+.seg{display:flex;background:var(--fill);border-radius:10px;padding:2px;margin-bottom:12px}
+.seg button{flex:1;background:transparent;color:var(--text);min-height:36px;font-size:14px}
+.seg button.sel{background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.crumbs{font-size:13px;font-family:ui-monospace,monospace;margin-bottom:10px;word-break:break-all}
+.crumbs button{background:none;padding:0 2px;min-height:32px;color:var(--accent);font-family:inherit;font-size:13px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;
+  background:color-mix(in srgb,var(--card) 86%,transparent);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;color:var(--sub);font-size:11px;font-weight:500;
+  display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0 5px;min-height:56px}
+nav button .ic{font-size:20px;line-height:1}
+nav button.sel{color:var(--accent)}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);
+  border-top-color:var(--accent);border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.empty{text-align:center;color:var(--sub);font-size:14px;padding:36px 16px;line-height:1.7}
+</style>
+</head>
+<body>
+<header><h1>GHEditor</h1><div class="repo" id="headRepo">リポジトリ未選択</div></header>
+<main>
+  <div id="msg"></div>
+
+  <section id="tab-repos" class="on">
+    <div class="chips" id="recentChips"></div>
+    <div class="card">
+      <input type="search" id="repoQuery" placeholder="リポジトリを検索" autocomplete="off">
+    </div>
+    <div class="list" id="repoList"></div>
+  </section>
+
+  <section id="tab-builds">
+    <div class="card">
+      <button class="primary" id="latestBtn">最新の成果物を取得</button>
+      <div class="note">ブラウザでは成果物はzipファイルとして保存されます（IPAはzipの中）。</div>
+    </div>
+    <div class="seg" id="runFilter">
+      <button data-f="all" class="sel">すべて</button>
+      <button data-f="fail">失敗</button>
+      <button data-f="run">実行中</button>
+    </div>
+    <div class="list" id="runList"></div>
+  </section>
+
+  <section id="tab-files">
+    <div id="fileBrowser">
+      <div class="crumbs" id="crumbs"></div>
+      <div class="list" id="fileList"></div>
+    </div>
+    <div id="fileEditor" hidden>
+      <div class="crumbs" id="editPath"></div>
+      <div class="card">
+        <textarea id="editBody" spellcheck="false"></textarea>
+        <label style="margin-top:12px">コミットメッセージ</label>
+        <input type="text" id="commitMsg" placeholder="例: 修正">
+        <div style="display:flex;gap:10px;margin-top:12px">
+          <button id="backBtn" style="flex:1">戻る</button>
+          <button id="commitBtn" class="primary" style="flex:2;width:auto">コミット</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-settings">
+    <div class="card">
+      <label>GitHub PAT（fine-grained）</label>
+      <input type="password" id="pat" placeholder="github_pat_…" autocomplete="off">
+      <div class="note">PATはこの端末のlocalStorageにだけ保存され、送信先は api.github.com のみです。必要な権限: Contents / Actions（読み取り）、Administration・Workflows（使う場合）。</div>
+      <button class="primary" id="savePat" style="margin-top:12px">保存して接続確認</button>
+      <button id="clearPat" style="width:100%;margin-top:10px;color:var(--danger)">PATを削除</button>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button data-tab="repos" class="sel"><span class="ic">▦</span>リポジトリ</button>
+  <button data-tab="builds"><span class="ic">▶</span>ビルド</button>
+  <button data-tab="files"><span class="ic">▤</span>ファイル</button>
+  <button data-tab="settings"><span class="ic">⚙</span>設定</button>
+</nav>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const store = {
+  get pat(){ return localStorage.getItem("gheditor.pat") || ""; },
+  set pat(v){ v ? localStorage.setItem("gheditor.pat", v) : localStorage.removeItem("gheditor.pat"); },
+  get repo(){ return localStorage.getItem("gheditor.repo") || ""; },
+  set repo(v){ localStorage.setItem("gheditor.repo", v); },
+  get recent(){ try{ return JSON.parse(localStorage.getItem("gheditor.recent") || "[]"); }catch{ return []; } },
+  set recent(v){ localStorage.setItem("gheditor.recent", JSON.stringify(v.slice(0,8))); },
+};
+let repos = [], runs = [], runFilter = "all";
+let curPath = "", editFile = null; // {path, sha}
+
+function showMsg(text, isErr){
+  $("msg").innerHTML = text ? `<div class="${isErr ? "err" : "ok"}"></div>` : "";
+  if (text) $("msg").firstChild.textContent = text;
+  if (text && !isErr) setTimeout(() => showMsg(""), 3500);
+}
+function esc(s){ const d = document.createElement("div"); d.textContent = s ?? ""; return d.innerHTML; }
+function fmtDate(iso){
+  const d = new Date(iso); if (isNaN(d)) return "";
+  return d.toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
+}
+
+async function api(path, opts = {}){
+  if (!store.pat) throw new Error("PATが未設定です。設定タブでPATを入れてください。");
+  let res;
+  try {
+    res = await fetch("https://api.github.com" + path, {
+      ...opts,
+      headers: { "Authorization": "Bearer " + store.pat,
+                 "Accept": "application/vnd.github+json",
+                 ...(opts.body ? {"Content-Type":"application/json"} : {}) },
+    });
+  } catch { throw new Error("通信に失敗しました。接続を確認してもう一度試してください。"); }
+  if (!res.ok){
+    const hint = res.status === 401 ? "PATが無効か期限切れです。設定タブで入れ直してください。"
+      : res.status === 403 ? "権限不足かレート制限です。PATの権限（Contents / Actions）を確認してください。"
+      : res.status === 404 ? "見つかりません。PATの対象リポジトリに含まれているか確認してください。"
+      : res.status === 409 ? "競合しました。再読み込みしてからもう一度試してください。"
+      : "もう一度試してください。";
+    throw new Error(`GitHub APIエラー（${res.status}）。${hint}`);
+  }
+  return res.status === 204 ? null : res.json();
+}
+const repoPath = () => {
+  const [o, r] = store.repo.split("/");
+  if (!o || !r) throw new Error("先にリポジトリタブでリポジトリを選んでください。");
+  return `/repos/${encodeURIComponent(o)}/${encodeURIComponent(r)}`;
+};
+
+/* タブ */
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("sel", x === b));
+  document.querySelectorAll("main section").forEach(s =>
+    s.classList.toggle("on", s.id === "tab-" + b.dataset.tab));
+  showMsg("");
+  if (b.dataset.tab === "builds") loadRuns();
+  if (b.dataset.tab === "files" && !editFile) loadFiles(curPath);
+});
+
+/* リポジトリ */
+async function loadRepos(){
+  $("repoList").innerHTML = `<div class="empty"><span class="spin"></span> 読み込み中…</div>`;
+  try {
+    repos = await api("/user/repos?per_page=100&sort=updated");
+    renderRepos();
+  } catch(e){ $("repoList").innerHTML = ""; showMsg(e.message, true); }
+}
+function renderRepos(){
+  const q = $("repoQuery").value.trim().toLowerCase();
+  const list = repos.filter(r => !q || r.full_name.toLowerCase().includes(q));
+  $("repoList").innerHTML = list.length ? list.map(r => `
+    <button class="row" data-repo="${esc(r.full_name)}">
+      <span class="grow"><span class="t">${esc(r.full_name)}</span>
+      <span class="s" style="display:block">${r.private ? "非公開" : "公開"} ・ 更新 ${fmtDate(r.updated_at)}</span></span>
+      ${r.full_name === store.repo ? '<span style="color:var(--accent)">✓</span>' : ""}
+    </button>`).join("")
+    : `<div class="empty">該当するリポジトリがありません。</div>`;
+  $("repoList").querySelectorAll("[data-repo]").forEach(b =>
+    b.onclick = () => selectRepo(b.dataset.repo));
+  renderRecent();
+}
+function renderRecent(){
+  $("recentChips").innerHTML = store.recent.map(r =>
+    `<button class="chip${r === store.repo ? " sel" : ""}" data-repo="${esc(r)}">${esc(r)}</button>`).join("");
+  $("recentChips").querySelectorAll("[data-repo]").forEach(b =>
+    b.onclick = () => selectRepo(b.dataset.repo));
+}
+function selectRepo(full){
+  store.repo = full;
+  store.recent = [full, ...store.recent.filter(r => r !== full)];
+  curPath = ""; editFile = null; runs = [];
+  $("headRepo").textContent = full;
+  renderRepos();
+  document.querySelector('nav button[data-tab="builds"]').click();
+}
+$("repoQuery").oninput = renderRepos;
+
+/* ビルド */
+async function loadRuns(){
+  if (!store.repo){ $("runList").innerHTML = `<div class="empty">先にリポジトリを選んでください。</div>`; return; }
+  $("runList").innerHTML = `<div class="empty"><span class="spin"></span> 読み込み中…</div>`;
+  try {
+    const d = await api(repoPath() + "/actions/runs?per_page=30");
+    runs = d.workflow_runs || [];
+    renderRuns();
+  } catch(e){ $("runList").innerHTML = ""; showMsg(e.message, true); }
+}
+function runState(r){
+  if (r.status !== "completed") return ["run", "実行中"];
+  if (r.conclusion === "success") return ["ok", "成功"];
+  if (r.conclusion === "cancelled") return ["wait", "キャンセル"];
+  return ["ng", "失敗"];
+}
+function renderRuns(){
+  const list = runs.filter(r =>
+    runFilter === "all" ? true :
+    runFilter === "fail" ? (r.status === "completed" && r.conclusion !== "success" && r.conclusion !== "cancelled") :
+    r.status !== "completed");
+  $("runList").innerHTML = list.length ? list.map(r => {
+    const [cls, label] = runState(r);
+    return `<div class="row"><span class="dot ${cls}"></span>
+      <span class="grow"><span class="t">${esc(r.name || "workflow")} ・ ${label}</span>
+      <span class="s" style="display:block">${esc((r.head_sha || "").slice(0,7))} ${esc(r.head_branch || "")} ・ ${fmtDate(r.created_at)}</span></span>
+    </div>`;
+  }).join("") : `<div class="empty">該当するビルドがありません。</div>`;
+}
+$("runFilter").querySelectorAll("button").forEach(b => b.onclick = () => {
+  runFilter = b.dataset.f;
+  $("runFilter").querySelectorAll("button").forEach(x => x.classList.toggle("sel", x === b));
+  renderRuns();
+});
+$("latestBtn").onclick = async () => {
+  const btn = $("latestBtn"); btn.disabled = true; btn.textContent = "取得中…";
+  try {
+    const d = await api(repoPath() + "/actions/runs?per_page=30&status=success");
+    const run = (d.workflow_runs || [])[0];
+    if (!run) throw new Error("成功したビルドがまだありません。ビルド完了後にもう一度試してください。");
+    const a = await api(`${repoPath()}/actions/runs/${run.id}/artifacts`);
+    const art = (a.artifacts || []).find(x => !x.expired);
+    if (!art) throw new Error("最新の成功ビルドに成果物がありません。workflowでartifactを添付しているか確認してください。");
+    const res = await fetch(art.archive_download_url, {
+      headers: { "Authorization": "Bearer " + store.pat, "Accept": "application/vnd.github+json" } });
+    if (!res.ok) throw new Error(`成果物の取得に失敗しました（${res.status}）。PATのActions読み取り権限を確認してください。`);
+    const blob = await res.blob();
+    const aEl = document.createElement("a");
+    aEl.href = URL.createObjectURL(blob);
+    aEl.download = (art.name || "artifact") + ".zip";
+    aEl.click();
+    setTimeout(() => URL.revokeObjectURL(aEl.href), 4000);
+    showMsg("成果物（zip）を保存しました。");
+  } catch(e){ showMsg(e.message, true); }
+  btn.disabled = false; btn.textContent = "最新の成果物を取得";
+};
+
+/* ファイル */
+async function loadFiles(path){
+  if (!store.repo){ $("fileList").innerHTML = `<div class="empty">先にリポジトリを選んでください。</div>`; return; }
+  curPath = path;
+  const parts = path ? path.split("/") : [];
+  $("crumbs").innerHTML =
+    `<button data-p="">${esc(store.repo)}</button>` +
+    parts.map((p, i) => ` / <button data-p="${esc(parts.slice(0, i + 1).join("/"))}">${esc(p)}</button>`).join("");
+  $("crumbs").querySelectorAll("button").forEach(b => b.onclick = () => loadFiles(b.dataset.p));
+  $("fileList").innerHTML = `<div class="empty"><span class="spin"></span> 読み込み中…</div>`;
+  try {
+    const items = await api(`${repoPath()}/contents/${path.split("/").map(encodeURIComponent).join("/")}`);
+    const list = (Array.isArray(items) ? items : [items])
+      .sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name) : a.type === "dir" ? -1 : 1));
+    $("fileList").innerHTML = list.length ? list.map(it => `
+      <button class="row" data-path="${esc(it.path)}" data-type="${it.type}">
+        <span>${it.type === "dir" ? "📁" : "📄"}</span>
+        <span class="grow"><span class="t">${esc(it.name)}</span>
+        ${it.type === "file" ? `<span class="s" style="display:block">${(it.size / 1024).toFixed(1)} KB</span>` : ""}</span>
+      </button>`).join("") : `<div class="empty">空のフォルダです。</div>`;
+    $("fileList").querySelectorAll("[data-path]").forEach(b => b.onclick = () =>
+      b.dataset.type === "dir" ? loadFiles(b.dataset.path) : openFile(b.dataset.path));
+  } catch(e){ $("fileList").innerHTML = ""; showMsg(e.message, true); }
+}
+function b64ToText(b64){
+  const bin = atob(b64.replace(/\n/g, ""));
+  return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+}
+function textToB64(text){
+  const bytes = new TextEncoder().encode(text);
+  let bin = ""; bytes.forEach(b => bin += String.fromCharCode(b));
+  return btoa(bin);
+}
+async function openFile(path){
+  try {
+    const f = await api(`${repoPath()}/contents/${path.split("/").map(encodeURIComponent).join("/")}`);
+    if (f.type !== "file" || !f.content)
+      throw new Error("このファイルは表示できません（大きすぎるかバイナリです）。");
+    editFile = { path: f.path, sha: f.sha };
+    $("editPath").textContent = f.path;
+    $("editBody").value = b64ToText(f.content);
+    $("commitMsg").value = "";
+    $("fileBrowser").hidden = true; $("fileEditor").hidden = false;
+  } catch(e){ showMsg(e.message, true); }
+}
+$("backBtn").onclick = () => {
+  editFile = null; $("fileEditor").hidden = true; $("fileBrowser").hidden = false;
+  loadFiles(curPath);
+};
+$("commitBtn").onclick = async () => {
+  if (!editFile) return;
+  const btn = $("commitBtn"); btn.disabled = true; btn.textContent = "コミット中…";
+  try {
+    const res = await api(
+      `${repoPath()}/contents/${editFile.path.split("/").map(encodeURIComponent).join("/")}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          message: $("commitMsg").value.trim() || `${editFile.path} を更新`,
+          content: textToB64($("editBody").value),
+          sha: editFile.sha,
+        }),
+      });
+    editFile.sha = res.content.sha;
+    showMsg("コミットしました。");
+  } catch(e){ showMsg(e.message, true); }
+  btn.disabled = false; btn.textContent = "コミット";
+};
+
+/* 設定 */
+$("pat").value = store.pat;
+$("savePat").onclick = async () => {
+  store.pat = $("pat").value.trim();
+  try {
+    const me = await api("/user");
+    showMsg(`接続できました（${me.login}）。`);
+    loadRepos();
+  } catch(e){ showMsg(e.message, true); }
+};
+$("clearPat").onclick = () => {
+  store.pat = ""; $("pat").value = ""; repos = []; renderRepos();
+  showMsg("PATを削除しました。");
+};
+
+/* 初期化 */
+if (store.repo) $("headRepo").textContent = store.repo;
+renderRecent();
+if (store.pat) loadRepos();
+else $("repoList").innerHTML = `<div class="empty">設定タブでPATを入れると、リポジトリ一覧が出ます。</div>`;
+</script>
+</body>
+</html>
