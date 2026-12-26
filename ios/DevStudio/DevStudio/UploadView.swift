@@ -10,8 +10,9 @@ struct UploadView: View {
     @State private var zipName = ""
     @State private var rawZip: Data? = nil
     @State private var extraction = ZipFiles.Extraction()
-    @State private var stripTopFolder = true
-    @State private var commitMessage = "Upload via GHEditor"
+    // よく使う指定は記憶して、毎回の入力をなくす
+    @AppStorage("upload.stripTopFolder") private var stripTopFolder = true
+    @AppStorage("upload.commitMessage") private var commitMessage = "Upload via GHEditor"
     @State private var isBusy = false
     @State private var progressDone = 0
     @State private var progressTotal = 0
@@ -63,10 +64,11 @@ struct UploadView: View {
                         showingZipPicker = true
                     } label: {
                         HStack(spacing: Theme.spaceM) {
-                            Image(systemName: "doc.zipper")
-                                .foregroundStyle(Theme.accent)
-                                .accessibilityHidden(true)
+                            IconTile(symbol: "doc.zipper")
                             Text(zipName.isEmpty ? "ZIPを選ぶ" : zipName)
+                                .font(zipName.isEmpty
+                                      ? .subheadline.weight(.semibold)
+                                      : .subheadline.monospaced())
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                             Spacer()
@@ -77,7 +79,7 @@ struct UploadView: View {
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .pressable()
 
                     if rawZip != nil {
                         Toggle("最上位フォルダを取り除く", isOn: $stripTopFolder)
@@ -89,24 +91,20 @@ struct UploadView: View {
                             .foregroundStyle(.secondary)
 
                         if stripTopFolder, extraction.topFolder == ".github" {
-                            HStack(alignment: .top, spacing: Theme.spaceS) {
-                                Image(systemName: "exclamationmark.triangle.fill")
-                                    .foregroundStyle(Theme.danger)
-                                    .accessibilityHidden(true)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("このままだと .github が取り除かれ、workflowが置かれません。")
-                                        .font(.caption)
-                                    Button("取り除くのをやめる") { stripTopFolder = false }
-                                        .font(.caption.weight(.semibold))
-                                }
+                            VStack(alignment: .leading, spacing: Theme.spaceXS) {
+                                NoticeRow(kind: .warning,
+                                          text: "このままだと .github が取り除かれ、workflowが置かれません。")
+                                Button("取り除くのをやめる") { stripTopFolder = false }
+                                    .font(.caption.weight(.semibold))
+                                    .frame(minHeight: 44)
                             }
                         }
 
                         if !extraction.files.isEmpty {
-                            Divider()
+                            Hairline()
                             ForEach(extraction.files.prefix(5), id: \.path) { file in
                                 Text(file.path)
-                                    .font(.caption)
+                                    .font(.caption.monospaced())
                                     .lineLimit(1)
                                     .truncationMode(.middle)
                                     .foregroundStyle(.secondary)
@@ -138,9 +136,14 @@ struct UploadView: View {
             SectionLabel(title: "アップロード")
             Card {
                 VStack(alignment: .leading, spacing: Theme.spaceM) {
-                    TextField("コミットメッセージ", text: $commitMessage)
-                        .textInputAutocapitalization(.never)
-                        .frame(minHeight: 44)
+                    VStack(alignment: .leading, spacing: Theme.spaceXS) {
+                        TextField("コミットメッセージ", text: $commitMessage)
+                            .font(.subheadline)
+                            .textInputAutocapitalization(.never)
+                            .submitLabel(.done)
+                            .frame(minHeight: 36)
+                        Hairline()
+                    }
 
                     Button {
                         Task { await upload() }
@@ -160,9 +163,16 @@ struct UploadView: View {
                             Text(reason)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                            Spacer()
+                            // 理由の場所へ1タップで直接行けるようにする
                             if store.token.isEmpty {
                                 Button("設定を開く") { selectedTab = 4 }
                                     .font(.caption.weight(.semibold))
+                                    .frame(minHeight: 44)
+                            } else if extraction.files.isEmpty {
+                                Button("ZIPを選ぶ") { showingZipPicker = true }
+                                    .font(.caption.weight(.semibold))
+                                    .frame(minHeight: 44)
                             }
                         }
                     }
@@ -170,21 +180,15 @@ struct UploadView: View {
                     if isBusy, progressTotal > 0 {
                         ProgressView(value: Double(progressDone),
                                      total: Double(progressTotal))
-                        Text("\(progressDone) / \(progressTotal) ファイルを送信中")
+                        Text("\(progressDone) / \(progressTotal) ファイルを送信中（\(Format.percent(progressTotal > 0 ? Double(progressDone) / Double(progressTotal) : 0))）")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
                     }
 
                     if !statusText.isEmpty {
-                        HStack(alignment: .top, spacing: Theme.spaceS) {
-                            Image(systemName: statusIsError
-                                  ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                                .foregroundStyle(statusIsError ? Theme.danger : Color.secondary)
-                                .accessibilityHidden(true)
-                            Text(statusText)
-                                .font(.subheadline)
-                        }
+                        NoticeRow(kind: statusIsError ? .failure : .success,
+                                  text: statusText)
                     }
 
                     if !uploadedSHA.isEmpty {

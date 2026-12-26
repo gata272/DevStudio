@@ -250,6 +250,8 @@ struct SourceView: View {
                 .frame(maxWidth: .infinity)
             }
             .background(Theme.pageBackground)
+            // 生成は最下部に常時置く。アプリ一覧を最後までスクロールしなくてよい
+            .safeAreaInset(edge: .bottom) { generateBar }
             .navigationTitle("配布ソース")
             .navigationBarTitleDisplayMode(.inline)
             .onChange(of: settings) { _, newValue in
@@ -312,9 +314,7 @@ struct SourceView: View {
                             field("権限申告（例: NSMicrophoneUsageDescription=マイクでビートを検出）",
                                   text: $entry.privacy, mono: true)
                             if let status = statuses[entry.id] {
-                                Text(status)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                NoticeRow(kind: .info, text: status)
                             }
                         }
                     }
@@ -345,24 +345,30 @@ struct SourceView: View {
         }
     }
 
+    /// 画面下に浮く生成ボタン（素材は浮遊部品だけに使う）。
+    private var generateBar: some View {
+        Button {
+            Task { await generate() }
+        } label: {
+            HStack(spacing: Theme.spaceS) {
+                if isGenerating { ProgressView() }
+                Text(isGenerating ? "Releaseを取得中…" : "取得してapps.jsonを生成")
+                    .font(.subheadline.weight(.semibold))
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .primaryButton()
+        .disabled(isGenerating || settings.owner.isEmpty)
+        .padding(.horizontal, Theme.spaceM)
+        .padding(.vertical, Theme.spaceS)
+        .background(.regularMaterial)
+    }
+
     private var generateSection: some View {
         VStack(alignment: .leading, spacing: Theme.spaceS) {
-            SectionLabel(title: "生成")
+            SectionLabel(title: "生成結果")
             Card {
                 VStack(alignment: .leading, spacing: Theme.spaceM) {
-                    Button {
-                        Task { await generate() }
-                    } label: {
-                        HStack {
-                            if isGenerating { ProgressView() }
-                            Text(isGenerating ? "Releaseを取得中…" : "取得してapps.jsonを生成")
-                                .font(.subheadline.weight(.semibold))
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .primaryButton()
-                    .disabled(isGenerating || settings.owner.isEmpty)
-
                     if settings.owner.isEmpty {
                         Text("GitHubユーザー名を入れると生成できます。")
                             .font(.caption)
@@ -370,17 +376,20 @@ struct SourceView: View {
                     }
 
                     if !problems.isEmpty {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("直すところが \(problems.count) 件あります")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(Theme.danger)
-                            ForEach(problems, id: \.self) { problem in
-                                Text(problem).font(.caption)
-                            }
+                        NoticeRow(kind: .failure,
+                                  text: "直すところが \(problems.count) 件あります")
+                        ForEach(problems, id: \.self) { problem in
+                            Text(problem)
+                                .font(.caption)
+                                .padding(.leading, Theme.spaceM)
                         }
                     } else if !generatedJSON.isEmpty {
-                        Text("検証を通りました。apps.jsonを公開場所に置き換えてください。")
+                        NoticeRow(kind: .success,
+                                  text: "検証を通りました。apps.jsonを公開場所に置き換えてください。")
+                    } else if settings.owner.isEmpty == false {
+                        Text("下のボタンで生成すると、結果がここに出ます。")
                             .font(.subheadline)
+                            .foregroundStyle(.secondary)
                     }
 
                     if !generatedJSON.isEmpty {
@@ -416,6 +425,10 @@ struct SourceView: View {
                                 .font(.caption.monospaced())
                                 .textSelection(.enabled)
                                 .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(Theme.spaceS)
+                                .background(Theme.insetBackground,
+                                            in: RoundedRectangle(cornerRadius: Theme.radiusSmall,
+                                                                 style: .continuous))
                         }
                         .font(.subheadline)
                     }
@@ -425,16 +438,7 @@ struct SourceView: View {
     }
 
     private func field(_ label: String, text: Binding<String>, mono: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            TextField(label, text: text)
-                .font(mono ? .subheadline.monospaced() : .subheadline)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .frame(minHeight: 44)
-        }
+        LabeledField(label: label, text: text, mono: mono)
     }
 
     private func deleteEntry(_ entry: SourceRepoEntry) {

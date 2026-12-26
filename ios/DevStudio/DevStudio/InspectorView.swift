@@ -25,7 +25,11 @@ struct InspectorView: View {
     @State private var isAnalyzing = false
     @State private var report: InspectionReport? = nil
     @State private var errorMessage: String? = nil
-    @State private var checkFilter: CheckFilter = .all
+    @AppStorage("inspector.checkFilter") private var checkFilterRaw: String = CheckFilter.all.rawValue
+    private var checkFilter: CheckFilter {
+        get { CheckFilter(rawValue: checkFilterRaw) ?? .all }
+        set { checkFilterRaw = newValue.rawValue }
+    }
     @State private var summaryCopied = false
 
     var body: some View {
@@ -76,35 +80,17 @@ struct InspectorView: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: Theme.spaceM) {
-            Image(systemName: "checkmark.shield")
-                .font(.system(size: 28, weight: .light))
-                .foregroundStyle(Theme.accent)
-                .accessibilityHidden(true)
-            Text("IPAやプロジェクトZIPを\n出荷前に検査します")
-                .multilineTextAlignment(.center)
-                .font(.subheadline.weight(.semibold))
-            Text(".appexの混入、空白アイコン、ゴミファイル、\n秘密情報のパターン、サイズ内訳を確認します。\nファイルは端末の外へ送られません。")
-                .multilineTextAlignment(.center)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Button {
-                showingImporter = true
-            } label: {
-                Label("IPA / ZIPを選ぶ", systemImage: "folder")
-                    .padding(.horizontal, Theme.spaceM)
-                    .frame(minHeight: 44)
+        EmptyStateView(
+            symbol: "checkmark.shield",
+            title: "IPAやプロジェクトZIPを出荷前に検査します",
+            message: ".appexの混入、空白アイコン、ゴミファイル、秘密情報のパターン、サイズ内訳を確認します。ファイルは端末の外へ送られません。",
+            buttonTitle: isAnalyzing ? "解析中…" : "IPA / ZIPを選ぶ") {
+                if !isAnalyzing { showingImporter = true }
             }
-            .primaryButton()
-            .disabled(isAnalyzing)
-            if isAnalyzing {
-                ProgressView("ファイルを解析中…")
-            }
-        }
-        .padding(Theme.spaceL)
-        .frame(maxWidth: 480)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.pageBackground)
+            .background(Theme.pageBackground)
+            // 画面のどこをタップしても選べる（ボタンまで指を運ばない）
+            .contentShape(Rectangle())
+            .onTapGesture { if !isAnalyzing { showingImporter = true } }
     }
 
     private func reportList(_ report: InspectionReport) -> some View {
@@ -122,7 +108,7 @@ struct InspectorView: View {
             if report.isIPA {
                 Section {
                     if let v = report.displayName { InfoRow(label: "表示名", value: v) }
-                    if let v = report.bundleID { InfoRow(label: "Bundle ID", value: v) }
+                    if let v = report.bundleID { InfoRow(label: "Bundle ID", value: v, mono: true) }
                     if let v = report.version {
                         InfoRow(label: "バージョン", value: report.build.map { "\(v) (\($0))" } ?? v)
                     }
@@ -133,7 +119,9 @@ struct InspectorView: View {
             }
 
             Section {
-                Picker("判定の絞り込み", selection: $checkFilter) {
+                Picker("判定の絞り込み", selection: Binding(
+                    get: { checkFilter },
+                    set: { checkFilterRaw = $0.rawValue })) {
                     ForEach(CheckFilter.allCases) { filter in
                         Text(filter.rawValue).tag(filter)
                     }
@@ -150,10 +138,7 @@ struct InspectorView: View {
                 } else {
                     ForEach(visibleChecks) { check in
                         HStack(alignment: .top, spacing: Theme.spaceM) {
-                            Image(systemName: iconName(for: check.level))
-                                .foregroundStyle(iconColor(for: check.level))
-                                .font(.body)
-                                .accessibilityHidden(true)
+                            StatusMark(kind: kind(for: check.level))
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(check.title)
                                     .font(.subheadline.weight(.medium))
@@ -173,9 +158,15 @@ struct InspectorView: View {
 
             if !report.extensionBreakdown.isEmpty {
                 Section {
+                    let maxSize = report.extensionBreakdown.map(\.size).max() ?? 1
                     ForEach(report.extensionBreakdown, id: \.ext) { item in
-                        InfoRow(label: ".\(item.ext)（\(item.count)件）",
-                                value: Format.bytes(item.size))
+                        VStack(alignment: .leading, spacing: Theme.spaceXS) {
+                            InfoRow(label: ".\(item.ext)（\(item.count)件）",
+                                    value: Format.bytes(item.size), mono: true)
+                            ProportionBar(ratio: maxSize > 0
+                                          ? Double(item.size) / Double(maxSize) : 0)
+                        }
+                        .padding(.vertical, 2)
                     }
                 } header: {
                     Text("拡張子別のサイズ")
@@ -184,17 +175,23 @@ struct InspectorView: View {
 
             if !report.largestFiles.isEmpty {
                 Section {
+                    let maxSize = report.largestFiles.map(\.size).max() ?? 1
                     ForEach(report.largestFiles, id: \.name) { item in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(item.name)
-                                .font(.caption)
-                                .lineLimit(2)
-                                .truncationMode(.middle)
-                            Text(Format.bytes(item.size))
-                                .font(.caption2)
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: Theme.spaceXS) {
+                            HStack(alignment: .firstTextBaseline, spacing: Theme.spaceM) {
+                                Text(item.name)
+                                    .font(.caption.monospaced())
+                                    .lineLimit(2)
+                                    .truncationMode(.middle)
+                                Spacer()
+                                Text(Format.bytes(item.size))
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                            ProportionBar(ratio: maxSize > 0
+                                          ? Double(item.size) / Double(maxSize) : 0)
                         }
+                        .padding(.vertical, 2)
                         .accessibilityElement(children: .combine)
                     }
                 } header: {
@@ -208,7 +205,9 @@ struct InspectorView: View {
             if isAnalyzing {
                 ProgressView("ファイルを解析中…")
                     .padding(Theme.spaceL)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                    .background(.regularMaterial,
+                                in: RoundedRectangle(cornerRadius: Theme.radius,
+                                                     style: .continuous))
             }
         }
     }
@@ -217,13 +216,14 @@ struct InspectorView: View {
     private func verdictRow(_ report: InspectionReport) -> some View {
         let warnCount = report.checks.filter { $0.level == .warn }.count
         return HStack(spacing: Theme.spaceM) {
-            Image(systemName: warnCount > 0
-                  ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                .foregroundStyle(warnCount > 0 ? Theme.danger : Color.secondary)
-                .accessibilityHidden(true)
+            StatusMark(kind: warnCount > 0 ? .warning : .success)
             Text(warnCount > 0 ? "要修正 \(warnCount)件" : "要修正はありません")
-                .font(.subheadline.weight(.semibold))
+                .font(.headline)
                 .monospacedDigit()
+            Spacer()
+            Text("\(report.checks.count)項目")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.tertiary)
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
@@ -262,19 +262,11 @@ struct InspectorView: View {
         return lines.joined(separator: "\n")
     }
 
-    private func iconName(for level: InspectionCheck.Level) -> String {
+    private func kind(for level: InspectionCheck.Level) -> StatusKind {
         switch level {
-        case .ok: return "checkmark.circle.fill"
-        case .warn: return "exclamationmark.triangle.fill"
-        case .info: return "info.circle"
-        }
-    }
-
-    private func iconColor(for level: InspectionCheck.Level) -> Color {
-        switch level {
-        case .ok: return .secondary
-        case .warn: return Theme.danger
-        case .info: return .secondary
+        case .ok: return .success
+        case .warn: return .warning
+        case .info: return .info
         }
     }
 
@@ -287,8 +279,7 @@ struct InspectorView: View {
                 let result = try await Task.detached(priority: .userInitiated) {
                     try Inspector.analyze(fileName: name, data: data)
                 }.value
-                report = result
-                checkFilter = .all
+                report = result  // 絞り込みは前回のまま（選び直し不要）
                 summaryCopied = false
             } catch {
                 errorMessage = (error as? LocalizedError)?.errorDescription

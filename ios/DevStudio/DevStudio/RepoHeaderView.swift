@@ -18,14 +18,13 @@ struct RepoHeaderView: View {
                         showingRepoPicker = true
                     } label: {
                         HStack(spacing: Theme.spaceM) {
-                            Image(systemName: "folder")
-                                .font(.body)
-                                .foregroundStyle(Theme.accent)
-                                .accessibilityHidden(true)
+                            IconTile(symbol: "folder")
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(store.selectedRepo.isEmpty
                                      ? "リポジトリを選ぶ" : store.selectedRepo)
-                                    .font(.subheadline.weight(.semibold))
+                                    .font(store.selectedRepo.isEmpty
+                                          ? .subheadline.weight(.semibold)
+                                          : .subheadline.weight(.semibold).monospaced())
                                     .foregroundStyle(.primary)
                                     .lineLimit(1)
                                     .truncationMode(.middle)
@@ -50,14 +49,16 @@ struct RepoHeaderView: View {
                                         : "現在のリポジトリ \(store.selectedRepo)。タップして切り替え")
 
                     if showsBranch {
-                        Divider()
+                        Hairline()
 
                         HStack(spacing: Theme.spaceM) {
                             Text("ブランチ")
                                 .foregroundStyle(.secondary)
                             Spacer()
                             TextField("main", text: $store.branch)
+                                .font(.subheadline.monospaced())
                                 .multilineTextAlignment(.trailing)
+                                .submitLabel(.done)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                                 .frame(maxWidth: 180)
@@ -101,7 +102,8 @@ struct RepoHeaderView: View {
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .pressable()
+        .animation(Theme.spring, value: isSelected)
         .accessibilityLabel("\(name) に切り替え")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

@@ -19,14 +19,22 @@ struct SettingsView: View {
                         Card {
                             VStack(alignment: .leading, spacing: Theme.spaceM) {
                                 HStack(spacing: Theme.spaceS) {
-                                    if showToken {
-                                        TextField("Personal Access Token", text: $store.token)
-                                            .textInputAutocapitalization(.never)
-                                            .autocorrectionDisabled()
-                                    } else {
-                                        SecureField("Personal Access Token", text: $store.token)
-                                            .textInputAutocapitalization(.never)
-                                            .autocorrectionDisabled()
+                                    Group {
+                                        if showToken {
+                                            TextField("Personal Access Token", text: $store.token)
+                                        } else {
+                                            SecureField("Personal Access Token", text: $store.token)
+                                        }
+                                    }
+                                    .font(.subheadline.monospaced())
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                    .submitLabel(.done)
+                                    // 入力したらそのまま接続テストまで進める
+                                    .onSubmit {
+                                        if !store.token.isEmpty && !isTesting {
+                                            Task { await testConnection() }
+                                        }
                                     }
                                     Button {
                                         showToken.toggle()
@@ -37,30 +45,34 @@ struct SettingsView: View {
                                     .buttonStyle(.borderless)
                                     .accessibilityLabel(showToken ? "PATを隠す" : "PATを表示")
                                 }
-                                Text("目のアイコンで表示に切り替えると、Simejiなど全てのキーボードが使えます（パスワード欄ではiOSの仕様で外部キーボードが無効になります）。")
+                                Hairline()
+                                Text("表示に切り替えると外部キーボードが使えます。PATはKeychainのみに保存され、api.github.com以外へ送られません。")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
-                                Text("PATはKeychainに保存され、api.github.com以外へは送られません。必要な権限は、対象リポジトリへのContents読み書き、workflowを置く場合はWorkflows読み書き、新規作成する場合はAdministration読み書き、ビルド確認にActions読み取りです。")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-
-                                Button(isTesting ? "確認中…" : "接続をテスト") {
-                                    Task { await testConnection() }
+                                DisclosureGroup("必要な権限") {
+                                    Text("Contents読み書き。workflowを置く場合はWorkflows読み書き、新規作成する場合はAdministration読み書き、ビルド確認にActions読み取り。")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
                                 }
-                                .frame(minHeight: 44)
+                                .font(.caption.weight(.semibold))
+
+                                Button {
+                                    Task { await testConnection() }
+                                } label: {
+                                    HStack(spacing: Theme.spaceS) {
+                                        if isTesting { ProgressView().controlSize(.small) }
+                                        Text(isTesting ? "確認中…" : "接続をテスト")
+                                            .font(.subheadline.weight(.semibold))
+                                    }
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                                }
+                                .primaryButton()
                                 .disabled(store.token.isEmpty || isTesting)
 
                                 if !message.isEmpty {
-                                    HStack(alignment: .top, spacing: Theme.spaceS) {
-                                        Image(systemName: messageIsError
-                                              ? "exclamationmark.triangle.fill"
-                                              : "checkmark.circle.fill")
-                                            .foregroundStyle(messageIsError
-                                                             ? Theme.danger : Color.secondary)
-                                            .accessibilityHidden(true)
-                                        Text(message)
-                                            .font(.subheadline)
-                                    }
+                                    NoticeRow(kind: messageIsError ? .failure : .success,
+                                              text: message)
                                 }
                             }
                         }
@@ -73,7 +85,8 @@ struct SettingsView: View {
                                 Text("GHEditorは、GHアップローダ・出荷前検査・配布ソース生成を1つに合わせたものです。元のアプリとリポジトリはそのまま残っています。")
                                     .font(.subheadline)
                                 InfoRow(label: "現在のリポジトリ",
-                                        value: store.selectedRepo.isEmpty ? "未選択" : store.selectedRepo)
+                                        value: store.selectedRepo.isEmpty ? "未選択" : store.selectedRepo,
+                                        mono: !store.selectedRepo.isEmpty)
                                 InfoRow(label: "最近使った件数",
                                         value: "\(store.recentRepos.count)件")
                             }

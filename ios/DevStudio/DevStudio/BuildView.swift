@@ -14,7 +14,7 @@ struct BuildView: View {
     @State private var latestIPARepo = ""
     @State private var isFetchingLatest = false
     @State private var latestErrorText = ""
-    @State private var runFilter: Int = 0  // 0=すべて 1=失敗 2=実行中
+    @AppStorage("build.runFilter") private var runFilter: Int = 0  // 0=すべて 1=失敗 2=実行中（記憶する）
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -124,9 +124,7 @@ struct BuildView: View {
                         .foregroundStyle(.secondary)
                 }
                 if !latestErrorText.isEmpty {
-                    Text(latestErrorText)
-                        .font(.caption)
-                        .foregroundStyle(Theme.danger)
+                    NoticeRow(kind: .failure, text: latestErrorText)
                 }
             }
         }
@@ -174,31 +172,26 @@ struct BuildView: View {
     @ViewBuilder
     private var content: some View {
         if store.token.isEmpty {
-            emptyState(title: "PATが未設定です",
-                       message: "設定タブでPATを入れると、ビルド履歴とログを取得できます。",
-                       buttonTitle: "設定を開く") { selectedTab = 4 }
+            EmptyStateView(symbol: "key", title: "PATが未設定です",
+                           message: "設定タブでPATを入れると、ビルド履歴とログを取得できます。",
+                           buttonTitle: "設定を開く") { selectedTab = 4 }
         } else if store.parsedRepo == nil {
-            emptyState(title: "リポジトリが未選択です",
-                       message: "上のカードからリポジトリを選ぶと、そのビルド履歴が並びます。",
-                       buttonTitle: nil, action: nil)
+            EmptyStateView(symbol: "folder", title: "リポジトリが未選択です",
+                           message: "上のカードからリポジトリを選ぶと、そのビルド履歴が並びます。")
         } else if isLoading, runs.isEmpty {
-            VStack(spacing: Theme.spaceM) {
-                ProgressView()
-                Text("ビルド履歴を取得中…")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            LoadingRow(text: "ビルド履歴を取得中…")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if !errorText.isEmpty, runs.isEmpty {
-            emptyState(title: "ビルド履歴を取得できませんでした",
-                       message: errorText,
-                       buttonTitle: "もう一度取得") {
+            EmptyStateView(symbol: "exclamationmark.triangle",
+                           title: "ビルド履歴を取得できませんでした",
+                           message: errorText,
+                           buttonTitle: "もう一度取得") {
                 Task { await reload() }
             }
         } else if runs.isEmpty {
-            emptyState(title: "ビルドはまだありません",
-                       message: "アップロードタブからZIPを置くか、GitHubへpushすると、ここに履歴が並びます。",
-                       buttonTitle: "アップロードを開く") { selectedTab = 0 }
+            EmptyStateView(symbol: "hammer", title: "ビルドはまだありません",
+                           message: "アップロードタブからZIPを置くか、GitHubへpushすると、ここに履歴が並びます。",
+                           buttonTitle: "アップロードを開く") { selectedTab = 0 }
         } else {
             runList
         }
@@ -216,13 +209,7 @@ struct BuildView: View {
         List {
             if !errorText.isEmpty {
                 Section {
-                    HStack(alignment: .top, spacing: Theme.spaceS) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(Theme.danger)
-                            .accessibilityHidden(true)
-                        Text(errorText)
-                            .font(.subheadline)
-                    }
+                    NoticeRow(kind: .failure, text: errorText)
                 }
             }
             Section {
@@ -254,24 +241,6 @@ struct BuildView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .refreshable { await reload() }
-    }
-
-    private func emptyState(title: String, message: String,
-                            buttonTitle: String?, action: (() -> Void)?) -> some View {
-        VStack(alignment: .leading, spacing: Theme.spaceM) {
-            Text(title)
-                .font(.subheadline.weight(.semibold))
-            Text(message)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            if let buttonTitle, let action {
-                Button(buttonTitle) { action() }
-                    .frame(minHeight: 44)
-            }
-            Spacer()
-        }
-        .padding(Theme.spaceM)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - 取得
@@ -335,8 +304,7 @@ private struct RunRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: Theme.spaceS) {
-            statusIcon
-                .frame(width: 20)
+            StatusMark(kind: statusKind)
             VStack(alignment: .leading, spacing: 2) {
                 Text(run.name.isEmpty ? "ビルド" : run.name)
                     .font(.subheadline.weight(.semibold))
@@ -349,7 +317,7 @@ private struct RunRow: View {
                         .truncationMode(.tail)
                 }
                 Text(detailLine)
-                    .font(.caption)
+                    .font(.caption.monospaced())
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
                     .lineLimit(1)
@@ -359,26 +327,15 @@ private struct RunRow: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(run.isFailure ? Theme.danger : Color.secondary)
         }
+        .padding(.vertical, Theme.spaceXS)
         .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder
-    private var statusIcon: some View {
-        if run.isRunning {
-            ProgressView()
-        } else if run.conclusion == "success" {
-            Image(systemName: "checkmark.circle")
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-        } else if run.isFailure {
-            Image(systemName: "xmark.circle.fill")
-                .foregroundStyle(Theme.danger)
-                .accessibilityHidden(true)
-        } else {
-            Image(systemName: "minus.circle")
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-        }
+    private var statusKind: StatusKind {
+        if run.isRunning { return .running }
+        if run.conclusion == "success" { return .success }
+        if run.isFailure { return .failure }
+        return .neutral
     }
 
     private var statusLabel: String {
@@ -428,21 +385,10 @@ struct RunDetailView: View {
             VStack(alignment: .leading, spacing: Theme.spaceL) {
                 summarySection
                 if isLoading, jobs.isEmpty {
-                    HStack(spacing: Theme.spaceM) {
-                        ProgressView()
-                        Text("ジョブを取得中…")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
+                    LoadingRow(text: "ジョブを取得中…")
                 }
                 if !errorText.isEmpty {
-                    HStack(alignment: .top, spacing: Theme.spaceS) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(Theme.danger)
-                            .accessibilityHidden(true)
-                        Text(errorText)
-                            .font(.subheadline)
-                    }
+                    NoticeRow(kind: .failure, text: errorText)
                 }
                 jobsSection
                 artifactsSection
@@ -465,15 +411,20 @@ struct RunDetailView: View {
     private var summarySection: some View {
         Card {
             VStack(alignment: .leading, spacing: Theme.spaceS) {
-                InfoRow(label: "状態", value: statusLabel)
+                HStack(spacing: Theme.spaceM) {
+                    Text("状態").foregroundStyle(.secondary)
+                    Spacer()
+                    StatusLabel(kind: statusKind, text: statusLabel)
+                }
+                .font(.subheadline)
                 if !run.displayTitle.isEmpty {
                     InfoRow(label: "タイトル", value: run.displayTitle)
                 }
                 if !run.headBranch.isEmpty {
-                    InfoRow(label: "ブランチ", value: run.headBranch)
+                    InfoRow(label: "ブランチ", value: run.headBranch, mono: true)
                 }
                 if !run.headSHA.isEmpty {
-                    InfoRow(label: "コミット", value: String(run.headSHA.prefix(7)))
+                    InfoRow(label: "コミット", value: String(run.headSHA.prefix(7)), mono: true)
                 }
                 if let created = run.createdAt {
                     InfoRow(label: "開始", value: Format.dateTime.string(from: created))
@@ -502,6 +453,13 @@ struct RunDetailView: View {
         }
     }
 
+    private var statusKind: StatusKind {
+        if run.isRunning { return .running }
+        if run.conclusion == "success" { return .success }
+        if run.isFailure { return .failure }
+        return .neutral
+    }
+
     // MARK: - ジョブとステップ
 
     @ViewBuilder
@@ -520,7 +478,7 @@ struct RunDetailView: View {
         Card {
             VStack(alignment: .leading, spacing: Theme.spaceS) {
                 HStack(spacing: Theme.spaceS) {
-                    jobStatusIcon(job)
+                    StatusMark(kind: jobKind(job))
                     Text(job.name)
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
@@ -533,8 +491,7 @@ struct RunDetailView: View {
 
                 ForEach(job.steps) { step in
                     HStack(spacing: Theme.spaceS) {
-                        stepStatusIcon(step)
-                            .frame(width: 20)
+                        StatusMark(kind: stepKind(step), small: true)
                         Text(step.name)
                             .font(.caption)
                             .foregroundStyle(step.isFailure ? Theme.danger : Color.primary)
@@ -546,7 +503,7 @@ struct RunDetailView: View {
                 }
 
                 if job.isFailure {
-                    Divider()
+                    Hairline()
                     errorLinesView(job)
                 }
             }
@@ -565,13 +522,19 @@ struct RunDetailView: View {
                     Text("エラー行（\(lines.count)件）")
                         .font(.caption.weight(.semibold))
                         .monospacedDigit()
-                    ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                        Text(line)
-                            .font(.caption.monospaced())
-                            .foregroundStyle(Theme.danger)
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .leading, spacing: Theme.spaceXS) {
+                        ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                            Text(line)
+                                .font(.caption.monospaced())
+                                .foregroundStyle(Theme.danger)
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
                     }
+                    .padding(Theme.spaceS)
+                    .background(Theme.dangerSoft,
+                                in: RoundedRectangle(cornerRadius: Theme.radiusSmall,
+                                                     style: .continuous))
                 }
             }
             if let url = jobLogURLByJob[job.id] {
@@ -594,23 +557,11 @@ struct RunDetailView: View {
         }
     }
 
-    @ViewBuilder
-    private func jobStatusIcon(_ job: JobInfo) -> some View {
-        if job.status != "completed" {
-            ProgressView()
-        } else if job.conclusion == "success" {
-            Image(systemName: "checkmark.circle")
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-        } else if job.isFailure {
-            Image(systemName: "xmark.circle.fill")
-                .foregroundStyle(Theme.danger)
-                .accessibilityHidden(true)
-        } else {
-            Image(systemName: "minus.circle")
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-        }
+    private func jobKind(_ job: JobInfo) -> StatusKind {
+        if job.status != "completed" { return .running }
+        if job.conclusion == "success" { return .success }
+        if job.isFailure { return .failure }
+        return .neutral
     }
 
     private func jobStatusLabel(_ job: JobInfo) -> String {
@@ -626,27 +577,11 @@ struct RunDetailView: View {
         }
     }
 
-    @ViewBuilder
-    private func stepStatusIcon(_ step: StepInfo) -> some View {
-        if step.status != "completed" {
-            ProgressView()
-                .controlSize(.small)
-        } else if step.conclusion == "success" {
-            Image(systemName: "checkmark")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-        } else if step.isFailure {
-            Image(systemName: "xmark")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Theme.danger)
-                .accessibilityHidden(true)
-        } else {
-            Image(systemName: "minus")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-        }
+    private func stepKind(_ step: StepInfo) -> StatusKind {
+        if step.status != "completed" { return .running }
+        if step.conclusion == "success" { return .success }
+        if step.isFailure { return .failure }
+        return .neutral
     }
 
     // MARK: - 成果物

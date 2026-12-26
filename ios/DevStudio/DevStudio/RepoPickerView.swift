@@ -14,6 +14,7 @@ struct RepoPickerView: View {
     @State private var isCreating = false
     @State private var message = ""
     @State private var messageIsError = false
+    @FocusState private var searchFocused: Bool
 
     private func matches(_ name: String) -> Bool {
         query.isEmpty || name.localizedCaseInsensitiveContains(query)
@@ -31,7 +32,7 @@ struct RepoPickerView: View {
         NavigationStack {
             List {
                 if !filteredRecent.isEmpty {
-                    Section("最近使ったリポジトリ") {
+                    Section("最近使ったリポジトリ（\(filteredRecent.count)件）") {
                         ForEach(filteredRecent) { repo in
                             repoRow(repo)
                         }
@@ -45,11 +46,7 @@ struct RepoPickerView: View {
 
                 Section {
                     if isLoading {
-                        HStack(spacing: Theme.spaceM) {
-                            ProgressView()
-                            Text("リポジトリ一覧を取得中…")
-                                .foregroundStyle(.secondary)
-                        }
+                        LoadingRow(text: "リポジトリ一覧を取得中…")
                     }
                     if filteredAll.isEmpty && !isLoading {
                         Text(store.token.isEmpty
@@ -62,7 +59,8 @@ struct RepoPickerView: View {
                         repoRow(repo)
                     }
                 } header: {
-                    Text("すべてのリポジトリ")
+                    Text("すべてのリポジトリ（\(filteredAll.count)件）")
+                        .monospacedDigit()
                 } footer: {
                     if !message.isEmpty {
                         Text(message)
@@ -72,8 +70,17 @@ struct RepoPickerView: View {
 
                 Section("手入力で指定") {
                     TextField("owner/repo（例: gata272/Temporary）", text: $manualRepo)
+                        .font(.subheadline.monospaced())
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                        .submitLabel(.go)
+                        .onSubmit {
+                            let name = manualRepo.trimmingCharacters(in: .whitespaces)
+                            if name.contains("/") {
+                                store.select(repo: name)
+                                dismiss()
+                            }
+                        }
                     Button("このリポジトリを使う") {
                         let name = manualRepo.trimmingCharacters(in: .whitespaces)
                         store.select(repo: name)
@@ -84,8 +91,15 @@ struct RepoPickerView: View {
 
                 Section("新しいリポジトリ") {
                     TextField("リポジトリ名（例: MyApp）", text: $newRepoName)
+                        .font(.subheadline.monospaced())
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                        .submitLabel(.go)
+                        .onSubmit {
+                            if !store.token.isEmpty && !newRepoName.isEmpty && !isCreating {
+                                Task { await createRepo() }
+                            }
+                        }
                     Toggle("Privateにする", isOn: $newRepoPrivate)
                     Button(isCreating ? "作成中…" : "この名前でリポジトリを作成") {
                         Task { await createRepo() }
@@ -101,6 +115,11 @@ struct RepoPickerView: View {
             .navigationTitle("リポジトリを選ぶ")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, prompt: "リポジトリ名で検索")
+            .searchFocused($searchFocused)
+            // 開いたらすぐ打てる。最近使ったものは検索なしでも先頭にある
+            .onAppear {
+                if store.recentRepos.count > 3 { searchFocused = true }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("閉じる") { dismiss() }
@@ -128,8 +147,11 @@ struct RepoPickerView: View {
             dismiss()
         } label: {
             HStack(spacing: Theme.spaceM) {
+                IconTile(symbol: repo.isPrivate ? "lock" : "folder",
+                         filled: repo.fullName == store.selectedRepo)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(repo.fullName)
+                        .font(.subheadline.monospaced())
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -141,7 +163,7 @@ struct RepoPickerView: View {
                 }
                 Spacer()
                 if repo.fullName == store.selectedRepo {
-                    Image(systemName: "checkmark")
+                    Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(Theme.accent)
                         .accessibilityHidden(true)
                 }
@@ -149,7 +171,7 @@ struct RepoPickerView: View {
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .pressable()
         .accessibilityLabel("\(repo.fullName) を使う")
         .accessibilityAddTraits(repo.fullName == store.selectedRepo ? .isSelected : [])
     }
