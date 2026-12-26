@@ -95,6 +95,9 @@ struct RepoHeaderView: View {
                 .font(.subheadline.weight(isSelected ? .semibold : .regular))
                 .lineLimit(1)
                 .padding(.horizontal, Theme.spaceM)
+                // 縦paddingは背景カプセルの前に付ける（後ろのframeだけでは
+                // カプセルが文字の高さしかなく、縦に潰れて見える）
+                .padding(.vertical, 10)
                 .foregroundStyle(isSelected ? Color.white : Color.primary)
                 .background(isSelected ? Theme.accent : Theme.cardBackground,
                             in: Capsule())
